@@ -15,7 +15,7 @@
 
 importScripts('js/shared.js');
 
-const VERSION = '3.0.1';
+const VERSION = '3.0.2';
 const SHELL_PREFIX = 'davideo3-shell-'; // noms distincts de ceux de DAVidéo 2 (même site possible)
 const SHELL_CACHE = SHELL_PREFIX + VERSION;
 const ART_CACHE = 'davideo3-art';
@@ -44,6 +44,7 @@ const SHELL_FILES = [
   'js/sheets.js',
   'js/command-palette.js',
   'js/file-ops.js',
+  'js/upload.js',
   'js/new-folder.js',
   'js/rename.js',
   'js/views/browse.js',

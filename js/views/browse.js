@@ -7,6 +7,7 @@ import { findSubtitles } from '../subtitles.js';
 import { downloadButton, downloadAllButton, folderHasOffline, thumbJob, syncDownloadAll } from '../components.js';
 import { durationFor, onDuration } from '../durations.js';
 import { addMenuButton, openNewFolder } from '../new-folder.js';
+import { openUpload, uploadDropped, droppedFiles } from '../upload.js';
 import { renameAvailable, renameButton } from '../rename.js';
 import { startLogin } from '../drive.js';
 import { loadMetadata, getMeta, isFavorite, toggleFavorite, getAllTags, onMetadata } from '../metadata.js';
@@ -191,8 +192,41 @@ export function renderBrowse(ctx, rel) {
   const batchBar = h('div', { class: 'batch-bar', role: 'toolbar', 'aria-label': 'Actions sur la sélection', hidden: true });
   const body = h('div', { class: 'browse-body' }, spinner());
 
-  ctx.view.replaceChildren(h('section', { class: 'page browse' },
-    nav, breadcrumbs(rel), h('label', { class: 'search' }, icon('search'), search), scopeBar, filterBar, selectBar, bannerSlot, body, batchBar));
+  const page = h('section', { class: 'page browse' },
+    nav, breadcrumbs(rel), h('label', { class: 'search' }, icon('search'), search), scopeBar, filterBar, selectBar, bannerSlot, body, batchBar);
+  ctx.view.replaceChildren(page);
+
+  // Glisser-déposer (Mac, iPad) : les fichiers déposés n'importe où dans la vue sont envoyés dans
+  // ce dossier. Écouteurs sur la vue (toute la hauteur), retirés quand on quitte le dossier.
+  const carriesFiles = (e) => !!(e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files'));
+  let dragDepth = 0;
+  const dropOpts = { signal: ac.signal };
+  const zone = ctx.view;
+  zone.addEventListener('dragenter', (e) => {
+    if (!carriesFiles(e)) return;
+    e.preventDefault();
+    dragDepth += 1;
+    zone.classList.add('drop-target');
+  }, dropOpts);
+  zone.addEventListener('dragover', (e) => {
+    if (!carriesFiles(e)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+  }, dropOpts);
+  zone.addEventListener('dragleave', (e) => {
+    if (!carriesFiles(e)) return;
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (!dragDepth) zone.classList.remove('drop-target');
+  }, dropOpts);
+  zone.addEventListener('drop', (e) => {
+    if (!carriesFiles(e)) return;
+    e.preventDefault();
+    dragDepth = 0;
+    zone.classList.remove('drop-target');
+    const { files, folders } = droppedFiles(e.dataTransfer);
+    if (folders) toast(`${plural(folders, 'dossier ignoré', 'dossiers ignorés')} : déposez les fichiers qu’il contient, ou créez le dossier avec « + › Nouveau dossier ».`, { duration: 7000 });
+    if (files.length) uploadDropped(ctx, rel, files, { getItems: folderOpts.getItems, onUploaded: folderOpts.onCreated });
+  }, dropOpts);
   syncFilters();
   Promise.all([loadMetadata(), loadProgress(ctx.settings, null)]).then(() => {
     if (ac.signal.aborted) return;
@@ -679,7 +713,8 @@ Les fichiers restent sur votre kDrive.`)) return;
       parts.push(empty);
     } else if (!folders.length && !videos.length) {
       parts.push(emptyState('folder', 'Aucune vidéo ici', hidden ? `${plural(hidden, 'autre fichier masqué', 'autres fichiers masqués')} (non vidéo).` : 'Ce dossier est vide.',
-          [h('button', { class: 'btn', type: 'button', onclick: () => openNewFolder(ctx, rel, folderOpts) }, icon('folder-plus'), 'Nouveau dossier')]));
+          [h('button', { class: 'btn', type: 'button', onclick: () => openUpload(ctx, rel, { getItems: folderOpts.getItems, onUploaded: folderOpts.onCreated }) }, icon('upload'), 'Envoyer des fichiers'),
+            h('button', { class: 'btn', type: 'button', onclick: () => openNewFolder(ctx, rel, folderOpts) }, icon('folder-plus'), 'Nouveau dossier')]));
     }
     body.replaceChildren(...parts.filter(Boolean));
     for (const row of body.querySelectorAll('.row[data-name]')) row.hidden = !rowMatches(row);
@@ -701,6 +736,7 @@ Les fichiers restent sur votre kDrive.`)) return;
 
   return () => {
     ac.abort();
+    ctx.view.classList.remove('drop-target');
     offMeta();
     offProgress();
     document.body.classList.remove('selecting');

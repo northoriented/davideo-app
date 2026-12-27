@@ -1,12 +1,14 @@
 /*
  * DAVidéo — « Nouveau dossier » dans la bibliothèque (kDrive, WebDAV MKCOL, qui refuse un nom déjà
- * pris), et menu « + » de la barre de navigation (Nouveau dossier / Renommer ce dossier / Corbeille).
+ * pris), et menu « + » de la barre de navigation (Envoyer des fichiers / Nouveau dossier / Renommer
+ * ce dossier / Corbeille).
  */
 
 import { h, icon, toast, norm } from './ui.js';
 import { createFolder } from './drive.js';
 import { fetchListing } from './library.js';
 import { openTrash, openRenameSheet } from './file-ops.js';
+import { openUpload } from './upload.js';
 
 const { nameOf } = self.DAV;
 const folderLabel = (rel) => (rel ? nameOf(rel) : 'Bibliothèque');
@@ -82,7 +84,7 @@ export function openNewFolder(ctx, rel, { getItems = () => [], onCreated = () =>
   });
 }
 
-/** Bouton « + » : petit menu « Nouveau dossier » / « Renommer ce dossier » / « Corbeille ». */
+/** Bouton « + » : petit menu « Envoyer des fichiers » / « Nouveau dossier » / « Renommer ce dossier » / « Corbeille ». */
 export function addMenuButton(ctx, rel, opts) {
   const btn = h('button', {
     class: 'icon-btn add-url', type: 'button', 'aria-haspopup': 'menu',
@@ -96,6 +98,7 @@ export function addMenuButton(ctx, rel, opts) {
     const item = (iconName, label, fn) => h('button', { class: 'menu-item', type: 'button', role: 'menuitem', onclick: () => { close(); fn(); } },
       h('span', { class: 'menu-label' }, label), icon(iconName));
     const menu = h('div', { class: 'menu', role: 'menu', 'aria-label': 'Ajouter' }, ...[
+      item('upload', 'Envoyer des fichiers', () => openUpload(ctx, rel, { getItems: opts.getItems, onUploaded: opts.onCreated })),
       item('folder-plus', 'Nouveau dossier', () => openNewFolder(ctx, rel, opts)),
       rel && opts.getFolder ? item('sort', 'Renommer ce dossier', async () => openRenameSheet(ctx, await opts.getFolder(), null, { onDone: opts.onFolderRenamed || opts.onCreated })) : null,
       item('trash', 'Corbeille', () => openTrash(ctx, { onDone: opts.onCreated }))].filter(Boolean));
@@ -110,6 +113,12 @@ export function addMenuButton(ctx, rel, opts) {
     }
     document.addEventListener('keydown', onKey);
     document.body.append(backdrop);
+    // Menu plus large que la place à gauche du bouton (iPhone) : collé au bord gauche de l'écran.
+    if (menu.getBoundingClientRect().left < 8) {
+      menu.style.right = 'auto';
+      menu.style.left = '8px';
+      menu.style.maxWidth = 'calc(100vw - 16px)';
+    }
     btn.setAttribute('aria-expanded', 'true');
     requestAnimationFrame(() => { const first = menu.querySelector('.menu-item'); if (first) first.focus(); });
   }

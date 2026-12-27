@@ -565,6 +565,13 @@ function fatal(err) {
 async function main() {
   ctx.applyVideoPrefs();
   unlockVideoOnFirstGesture(ctx.video);
+  // Un fichier lâché hors d'un dossier (lecteur, réglages…) ne doit pas remplacer l'app par ce
+  // fichier : seuls les dossiers de la bibliothèque acceptent un dépôt (envoi vers kDrive).
+  for (const type of ['dragover', 'drop']) {
+    window.addEventListener(type, (e) => {
+      if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) e.preventDefault();
+    });
+  }
   if (!history.state || typeof history.state.depth !== 'number') history.replaceState({ depth: 0 }, '');
   depth = history.state.depth;
 

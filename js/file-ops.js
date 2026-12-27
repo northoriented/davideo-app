@@ -1,6 +1,6 @@
 /*
  * DAVidéo 3 — gestion des fichiers et dossiers sur kDrive (WebDAV) : renommer, déplacer,
- * mettre dans la corbeille de DAVidéo, restaurer depuis la corbeille, menu d'actions (⋯).
+ * envoyer dans la corbeille de kDrive, menu d'actions (⋯).
  *
  * Sécurité :
  *  - renommage et déplacement se font par MOVE « Overwrite: F » : kDrive refuse si le nom est déjà
@@ -10,12 +10,13 @@
  *    « Film-poster.jpg ») sont renommés ou déplacés avec elle ;
  *  - tout ce qui est gardé sur l'appareil suit : copie hors ligne (blocs et sous-titres), vignette,
  *    durée, position de lecture, favoris et étiquettes ;
- *  - supprimer = mettre dans la corbeille de DAVidéo (dossier caché .davideo-corbeille du kDrive),
- *    d'où l'élément peut être restauré.
+ *  - supprimer = envoyer dans la corbeille de kDrive (DELETE WebDAV), d'où l'élément se restaure
+ *    depuis l'app ou le site kDrive. L'ancienne corbeille de DAVidéo (dossier caché
+ *    .davideo-corbeille, jusqu'à la 3.0.1) se vide depuis la feuille « Corbeille ».
  */
 
-import { h, icon, toast, plural, fmtBytes, fmtDateTime, spinner, emptyState } from './ui.js';
-import { listFolder, renameFile, renameFolder, trashItem, listTrash, restoreTrash, purgeTrash, createFolder, connected } from './drive.js';
+import { h, icon, toast, plural, fmtBytes, fmtDateTime, spinner } from './ui.js';
+import { listFolder, renameFile, renameFolder, trashItem, listLegacyTrash, restoreLegacy, sendLegacyToTrash, tidyLegacyTrash, trashPage, createFolder, connected } from './drive.js';
 import { fetchListing, forgetListing, cachedListings, artworkIndex, findArtwork } from './library.js';
 import { findSubtitles } from './subtitles.js';
 import { thumbKey, moveLocalThumb } from './thumbnails.js';
@@ -27,6 +28,7 @@ import { nameProblem } from './new-folder.js';
 import { enoughSpace } from './components.js';
 
 const { db, fileId, parentOf, nameOf, stem, extOf, segments, displayDecode, profileKey } = self.DAV;
+const LEGACY_TRASH_NAME = '.davideo-corbeille';
 
 const errorLine = (text) => h('p', { class: 'error-line', role: 'alert' }, icon('alert'), text);
 const folderLabel = (rel) => (rel ? nameOf(rel) : 'Bibliothèque');
@@ -179,7 +181,7 @@ export async function moveItems(ctx, entries, destRel, { onProgress = () => {}, 
   return { done, failed, stopped: done + failed.length < entries.length };
 }
 
-/** Met des vidéos (avec leurs fichiers associés) et/ou des dossiers dans la corbeille de DAVidéo. */
+/** Envoie des vidéos (avec leurs fichiers associés) et/ou des dossiers dans la corbeille de kDrive. */
 export async function trashItems(ctx, entries, { onProgress = () => {}, shouldStop = () => false } = {}) {
   const failed = [];
   let done = 0;
@@ -227,14 +229,16 @@ function progressView(content, verb, total) {
   };
 }
 
-function resultText(entries, verbMasc, verbFem, res) {
+/** « 2 vidéos déplacées », « 1 dossier mis dans la corbeille de kDrive »… (where : complément après le participe). */
+function resultText(entries, verbMasc, verbFem, res, where = '') {
   const onlyVideos = entries.every((e) => !e.item.isDir);
   const onlyFolders = entries.every((e) => e.item.isDir);
+  const plur = (verb) => (verb.endsWith('s') ? verb : verb + 's'); // « mis » reste « mis »
   let text = onlyVideos
-    ? plural(res.done, 'vidéo ' + verbFem, 'vidéos ' + verbFem + 's')
+    ? plural(res.done, 'vidéo ' + verbFem + where, 'vidéos ' + verbFem + 's' + where)
     : onlyFolders
-      ? plural(res.done, 'dossier ' + verbMasc, 'dossiers ' + verbMasc + 's')
-      : plural(res.done, 'élément ' + verbMasc, 'éléments ' + verbMasc + 's');
+      ? plural(res.done, 'dossier ' + verbMasc + where, 'dossiers ' + plur(verbMasc) + where)
+      : plural(res.done, 'élément ' + verbMasc + where, 'éléments ' + plur(verbMasc) + where);
   if (res.stopped) text = 'Arrêté : ' + text;
   if (res.failed.length) text += `, ${plural(res.failed.length, 'échec', 'échecs')} — « ${res.failed[0].item.name} » : ${res.failed[0].error.message}`;
   return text + '.';
@@ -384,7 +388,7 @@ export function startMove(ctx, entries, { onDone = () => {} } = {}) {
   });
 }
 
-/** Met un ou plusieurs éléments (vidéos et/ou dossiers) dans la corbeille de DAVidéo, après confirmation. */
+/** Envoie un ou plusieurs éléments (vidéos et/ou dossiers) dans la corbeille de kDrive, après confirmation. */
 export function startTrash(ctx, entries, { onDone = () => {} } = {}) {
   if (!entries.length) return;
   const n = entries.length;
@@ -392,7 +396,7 @@ export function startTrash(ctx, entries, { onDone = () => {} } = {}) {
   const companions = entries.reduce((sum, e) => sum + (e.siblings && !e.item.isDir && e.item.kind === 'video' ? companionsOf(e.siblings, e.item).length : 0), 0);
   let question;
   if (n === 1 && folders.length === 1) {
-    question = `Mettre le dossier « ${entries[0].item.name} » et tout son contenu dans la corbeille ?\nVous pourrez le restaurer depuis Réglages › Corbeille.`;
+    question = `Mettre le dossier « ${entries[0].item.name} » et tout son contenu dans la corbeille de kDrive ?\nVous pourrez le restaurer depuis la corbeille de kDrive (app ou site kDrive).`;
   } else {
     const onlyVideos = folders.length === 0;
     const onlyFolders = folders.length === n;
@@ -404,20 +408,20 @@ export function startTrash(ctx, entries, { onDone = () => {} } = {}) {
           ? `ces ${n} dossiers et tout leur contenu`
           : `ces ${n} éléments (dont ${plural(folders.length, 'dossier et son contenu', 'dossiers et leur contenu')})`;
     const extra = companions ? `\n${plural(companions, 'fichier associé (sous-titres, affiche) ira', 'fichiers associés (sous-titres, affiches) iront')} aussi à la corbeille.` : '';
-    question = `Mettre dans la corbeille ?\n${what} pourra être restauré${n > 1 ? 's' : ''} depuis Réglages › Corbeille.${extra}`;
+    question = `Mettre dans la corbeille de kDrive ?\n${what} pourra être restauré${n > 1 ? 's' : ''} depuis la corbeille de kDrive (app ou site kDrive).${extra}`;
   }
   if (!confirm(question)) return;
   (async () => {
     let res;
     if (n > 1) {
       const content = h('div');
-      const close = openSheet('Mise à la corbeille', content, { small: true });
-      res = await trashItems(ctx, entries, progressView(content, 'Mise à la corbeille', n));
+      const close = openSheet('Corbeille de kDrive', content, { small: true });
+      res = await trashItems(ctx, entries, progressView(content, 'Envoi dans la corbeille', n));
       close();
     } else {
       res = await trashItems(ctx, entries);
     }
-    toast(resultText(entries, 'mis à la corbeille', 'mise à la corbeille', res), {
+    toast(resultText(entries, 'mis', 'mise', res, ' dans la corbeille de kDrive'), {
       duration: res.failed.length ? 8000 : 5000, action: 'Corbeille', onAction: () => openTrash(ctx, { onDone }),
     });
     onDone();
@@ -489,47 +493,80 @@ export function openItemActions(ctx, item, siblings, { onDone = () => {}, onMeta
   content.append(h('div', { class: 'list' }, rows));
 }
 
-/** Feuille « Corbeille » : éléments supprimés depuis DAVidéo, avec « Restaurer » et « Supprimer définitivement ». */
+/** Ouvre la corbeille de kDrive (site kDrive ; l'app kDrive, si elle est installée, peut la reprendre). */
+export function openKdriveTrash(ctx) {
+  window.open(trashPage(ctx.settings), '_blank', 'noopener');
+}
+
+/**
+ * Feuille « Corbeille » : les éléments supprimés vont dans la corbeille de kDrive (bouton pour
+ * l'ouvrir) ; en dessous, l'ancienne corbeille de DAVidéo (3.0.0 et 3.0.1) tant qu'elle n'est pas vide.
+ */
 export async function openTrash(ctx, { onDone = () => {} } = {}) {
   if (document.querySelector('.sheet-backdrop')) return;
-  const content = h('div', { class: 'trash-list' }, spinner());
+  const legacy = h('div', { class: 'trash-list' }, spinner());
+  const content = h('div', {},
+    h('p', { class: 'help' }, 'Les éléments supprimés depuis DAVidéo vont dans la corbeille de kDrive. Ils y restent au moins 30 jours (durée réglable dans kDrive) : on les y restaure, ou on la vide, depuis l’app ou le site kDrive.'),
+    h('button', { class: 'btn wide', type: 'button', onclick: () => openKdriveTrash(ctx) }, icon('trash'), 'Ouvrir la corbeille de kDrive'),
+    legacy);
   openSheet('Corbeille', content);
   let changed = false;
+  const finish = () => { if (changed) { changed = false; onDone(); } };
   async function load() {
-    content.replaceChildren(spinner());
+    legacy.replaceChildren(spinner());
     let items;
     try {
-      items = await listTrash();
+      items = await listLegacyTrash();
     } catch (err) {
-      content.replaceChildren(errorLine(err.message), h('button', { class: 'btn wide', type: 'button', onclick: load }, 'Réessayer'));
+      legacy.replaceChildren(errorLine('Ancienne corbeille de DAVidéo illisible : ' + err.message), h('button', { class: 'btn wide', type: 'button', onclick: load }, 'Réessayer'));
       return;
     }
-    if (!content.isConnected) return;
+    if (!legacy.isConnected) return;
     if (!items.length) {
-      content.replaceChildren(emptyState('trash', 'Corbeille vide', 'Les éléments supprimés depuis DAVidéo apparaîtront ici.'));
-      if (changed) { changed = false; onDone(); }
+      legacy.replaceChildren();
+      await tidyLegacyTrash().catch(() => {});
+      finish();
       return;
     }
     const total = items.reduce((sum, it) => sum + (it.size || 0), 0);
-    const emptyAll = h('button', { class: 'btn wide danger', type: 'button', onclick: async () => {
-      if (!confirm(`Supprimer définitivement ${plural(items.length, 'élément', 'éléments')} de la corbeille ?\nIls seront effacés de votre kDrive.`)) return;
-      emptyAll.disabled = true;
-      let failed = 0;
-      for (const it of items) {
-        emptyAll.textContent = `Suppression… ${items.indexOf(it) + 1} / ${items.length}`;
-        try { await purgeTrash(it); } catch (_) { failed += 1; }
+    const sendAll = h('button', { class: 'btn wide danger', type: 'button', onclick: async () => {
+      if (!confirm(`Envoyer ${plural(items.length, 'élément', 'éléments')} dans la corbeille de kDrive ?\nChacun est d’abord remis à son emplacement d’origine, pour que « Restaurer » de kDrive l’y remette.`)) return;
+      sendAll.disabled = true;
+      const failures = [];
+      let here = 0;
+      for (const [i, it] of items.entries()) {
+        sendAll.textContent = `Envoi dans la corbeille… ${i + 1} / ${items.length}`;
+        try {
+          if (await sendLegacyToTrash(it) === 'here') here += 1;
+          changed = true;
+          await forgetListing(ctx.settings, parentOf(it.rel)).catch(() => {});
+        } catch (err) {
+          failures.push({ it, err });
+          if (err && (err.kind === 'auth' || err.kind === 'network')) break;
+        }
       }
-      toast(failed ? `Corbeille vidée, sauf ${plural(failed, 'élément', 'éléments')}.` : 'Corbeille vidée.');
+      const tidy = failures.length ? false : await tidyLegacyTrash().catch(() => false);
+      let text = failures.length
+        ? `${plural(items.length - failures.length, 'élément envoyé', 'éléments envoyés')} dans la corbeille de kDrive, ${plural(failures.length, 'échec', 'échecs')} — « ${failures[0].it.name} » : ${failures[0].err.message}`
+        : 'Ancienne corbeille vidée : tout est dans la corbeille de kDrive.';
+      if (here) {
+        text += here > 1
+          ? ` ${here} éléments n’ont pas pu être remis à leur emplacement d’origine (nom déjà pris ou dossier disparu) : ils ont été supprimés depuis le dossier caché ${LEGACY_TRASH_NAME}.`
+          : ` 1 élément n’a pas pu être remis à son emplacement d’origine (nom déjà pris ou dossier disparu) : il a été supprimé depuis le dossier caché ${LEGACY_TRASH_NAME}.`;
+      }
+      if (tidy) text += ` Le dossier caché ${LEGACY_TRASH_NAME}, désormais vide, est aussi dans la corbeille de kDrive.`;
+      toast(text, { duration: 9000 });
       await load();
-    } }, 'Vider la corbeille');
-    content.replaceChildren(
-      h('p', { class: 'help' }, `Éléments supprimés depuis DAVidéo${total ? ' (' + fmtBytes(total) + ' occupés sur kDrive)' : ''}. « Restaurer » les remet à leur emplacement d’origine.`),
+    } }, 'Tout envoyer dans la corbeille de kDrive');
+    legacy.replaceChildren(
+      h('h3', { class: 'section-title' }, 'Ancienne corbeille de DAVidéo'),
+      h('p', { class: 'help' }, `Éléments supprimés avec DAVidéo 3.0.0 et 3.0.1, rangés dans le dossier caché ${LEGACY_TRASH_NAME} de votre kDrive${total ? ' (' + fmtBytes(total) + ')' : ''}. « Restaurer » les remet à leur emplacement d’origine.`),
       h('div', { class: 'list' }, items.map((it) => {
         const restore = h('button', { class: 'chip-btn', type: 'button', onclick: async () => {
           restore.disabled = true;
           restore.textContent = 'Restauration…';
           try {
-            await restoreTrash(it);
+            await restoreLegacy(it);
             changed = true;
             await forgetListing(ctx.settings, parentOf(it.rel)).catch(() => {});
             toast(`« ${it.name} » restauré.`);
@@ -540,26 +577,31 @@ export async function openTrash(ctx, { onDone = () => {} } = {}) {
             toast('Restauration impossible : ' + err.message, { duration: 7000 });
           }
         } }, 'Restaurer');
-        const purge = h('button', { class: 'chip-btn danger', type: 'button', 'aria-label': `Supprimer définitivement « ${it.name} »`, onclick: async () => {
-          if (!confirm(`Supprimer définitivement « ${it.name} » ?\nIl sera effacé de votre kDrive.`)) return;
-          purge.disabled = true;
+        const send = h('button', { class: 'chip-btn danger', type: 'button', 'aria-label': `Envoyer « ${it.name} » dans la corbeille de kDrive`, title: 'Envoyer dans la corbeille de kDrive', onclick: async () => {
+          if (!confirm(`Envoyer « ${it.name} » dans la corbeille de kDrive ?`)) return;
+          send.disabled = true;
           try {
-            await purgeTrash(it);
-            toast(`« ${it.name} » supprimé définitivement.`);
+            const where = await sendLegacyToTrash(it);
+            changed = true;
+            await forgetListing(ctx.settings, parentOf(it.rel)).catch(() => {});
+            toast(where === 'here'
+              ? `« ${it.name} » est dans la corbeille de kDrive. Son emplacement d’origine n’était plus disponible (nom déjà pris ou dossier disparu) : il a été supprimé depuis le dossier caché ${LEGACY_TRASH_NAME}.`
+              : `« ${it.name} » est dans la corbeille de kDrive.`, { duration: where === 'here' ? 8000 : 4000 });
             await load();
           } catch (err) {
-            purge.disabled = false;
-            toast('Suppression impossible : ' + err.message, { duration: 7000 });
+            send.disabled = false;
+            toast('Envoi dans la corbeille impossible : ' + err.message, { duration: 7000 });
+            await load();
           }
         } }, icon('trash'));
         const sub = [it.isDir ? 'Dossier' : fmtBytes(it.size), it.deletedAt ? 'supprimé le ' + fmtDateTime(it.deletedAt) : '', it.path].filter(Boolean).join(' · ');
         return h('div', { class: 'row' },
           h('span', { class: 'row-icon' + (it.isDir ? ' folder' : '') }, icon(it.isDir ? 'folder' : self.DAV.kindOf(it.name, false) === 'subtitle' ? 'subtitles' : 'film')),
           h('span', { class: 'row-body' }, h('span', { class: 'row-title' }, it.name), h('span', { class: 'row-sub' }, sub)),
-          restore, purge);
+          restore, send);
       })),
-      emptyAll);
-    if (changed) { changed = false; onDone(); }
+      sendAll);
+    finish();
   }
   load();
 }

@@ -358,7 +358,7 @@ export function renderSettings(ctx) {
       persistButton),
       h('p', { class: 'footnote' }, durability)),
     h('div', { class: 'section' }, h('h2', { class: 'section-title' }, 'Corbeille'), h('div', { class: 'list' },
-      linkRow('Corbeille', 'Éléments supprimés depuis DAVidéo : les restaurer ou les supprimer définitivement.', () => openTrash(ctx)))),
+      linkRow('Corbeille', 'Les éléments supprimés vont dans la corbeille de kDrive : l’ouvrir, ou vider l’ancienne corbeille de DAVidéo s’il en reste.', () => openTrash(ctx)))),
     cacheSection,
     indexSection,
     h('div', { class: 'section' }, h('h2', { class: 'section-title' }, 'Données'), h('div', { class: 'list' },

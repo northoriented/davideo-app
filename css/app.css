@@ -1648,3 +1648,18 @@ body.selecting .row.folder .row-chevron { display: none; }
  * réduit avec « … » au lieu de passer sous les boutons. */
 .nav.condensed { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; }
 .nav-actions > * { flex: none; }
+
+/* 3.0.2 — envoi de fichiers vers kDrive, glisser-déposer, corbeille de kDrive */
+.file-picker { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; overflow: hidden; }
+.upload .btn.wide + .btn.wide, .upload-after .btn.wide + .btn.wide { margin-top: 8px; }
+.upload-summary { margin: 10px 0 0; font-size: 14px; color: var(--text-1, inherit); font-variant-numeric: tabular-nums; }
+.upload-list { margin: 10px 0 12px; max-height: min(46vh, 420px); overflow-y: auto; }
+.upload-row .row-body { min-width: 0; }
+.upload-row .row-sub.bad { color: var(--danger); }
+.upload-row[data-state="done"] .row-icon { color: var(--ok, #34c759); }
+.upload-row[data-state="fail"] .row-icon { color: var(--danger); }
+.upload-after:empty { display: none; }
+.view.drop-target { outline: 2px dashed var(--accent); outline-offset: -8px; border-radius: 16px; background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.trash-list:not(:empty) { margin-top: 14px; }
+.upload > .btn.wide { margin-top: 12px; }
+.upload-row[data-state="skip"] .row-icon, .upload-row[data-state="stop"] .row-icon, .upload-row[data-state="wait"] .row-icon { color: var(--text-2); }

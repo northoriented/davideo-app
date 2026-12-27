@@ -12,9 +12,12 @@ export function openSheet(title, content, { small = false } = {}) {
     content);
   const backdrop = h('div', { class: 'sheet-backdrop', onclick: (e) => { if (e.target === backdrop) close(); } }, sheet);
   const onKey = (e) => { if (e.key === 'Escape') close(); };
+  // close.canClose : fonction facultative, consultée à chaque fermeture (sauf close('force')) ; si
+  // elle renvoie false, la feuille reste ouverte (ex. « Arrêter l'envoi en cours ? » refusé).
   function close(immediate = false) {
+    if (close.canClose && immediate !== 'force' && close.canClose() === false) return;
     document.removeEventListener('keydown', onKey);
-    if (immediate) backdrop.remove();
+    if (immediate === true || immediate === 'force') backdrop.remove();
     else {
       backdrop.classList.add('out');
       setTimeout(() => backdrop.remove(), 200);
