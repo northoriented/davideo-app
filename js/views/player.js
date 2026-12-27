@@ -355,13 +355,14 @@ export function renderPlayer(ctx, { rel, offlineId }) {
   }
 
   async function start() {
+    const autoplay = ctx.prefs.autoplay !== false; // Réglages › Lecture › Lancer la lecture à l'ouverture
     if (offlineId) {
       await ensureWorker();
       if (ac.signal.aborted) return;
       const rec = ctx.dm.get(offlineId);
       if (!rec || rec.status !== 'done') throw new Error('Cette vidéo n’est plus disponible hors ligne.');
       const item = itemFromRecord(rec);
-      load({ item, id: rec.id, profile: rec.profile, src: offlineUrl(rec), siblings: [], thumb: { key: thumbKey(rec.id, rec), item, source: item } });
+      load({ item, id: rec.id, profile: rec.profile, src: offlineUrl(rec), siblings: [], thumb: { key: thumbKey(rec.id, rec), item, source: item } }, { autoplay });
       return;
     }
     let entry = await cachedListing(ctx.settings, folderRel);
@@ -373,7 +374,7 @@ export function renderPlayer(ctx, { rel, offlineId }) {
       }
     }
     if (ac.signal.aborted) return;
-    load(entryFor(rel, entry ? entry.items : []));
+    load(entryFor(rel, entry ? entry.items : []), { autoplay });
   }
 
   function entryFor(itemRel, siblings) {

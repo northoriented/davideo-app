@@ -24,7 +24,7 @@ import { loadProgress } from './positions.js';
 
 const DAV = self.DAV;
 const PREFS_KEY = 'davideo3.prefs';
-const DEFAULT_PREFS = { sort: 'name', autoNext: true, fullscreen: false, thumbs: true, view: 'list', speed: 1, resume: true };
+const DEFAULT_PREFS = { sort: 'name', autoplay: true, autoNext: true, fullscreen: false, thumbs: true, view: 'list', speed: 1, resume: true };
 
 const ua = navigator.userAgent;
 const ios = /iP(hone|ad|od)/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
@@ -215,6 +215,33 @@ function createVideo() {
   video.setAttribute('x-webkit-airplay', 'allow');
   video.setAttribute('controlslist', 'nodownload');
   return video;
+}
+
+/**
+ * Lecture à l'ouverture d'une vidéo. Safari (iPhone, iPad, Mac) ne laisse un élément <video>
+ * démarrer avec le son, hors d'un geste de l'utilisateur, qu'une fois cet élément lancé pendant un
+ * geste. Or le lecteur démarre la vidéo un instant après le toucher (lecture de la liste du dossier).
+ * Au premier toucher, ou à la première touche du clavier, l'élément partagé du lecteur est donc
+ * lancé à vide puis aussitôt mis en pause : Safari l'autorise alors pour toute la session.
+ */
+function unlockVideoOnFirstGesture(video) {
+  const types = ['click', 'keydown'];
+  const listen = (yes) => {
+    for (const type of types) {
+      if (yes) document.addEventListener(type, unlock, true);
+      else document.removeEventListener(type, unlock, true);
+    }
+  };
+  function unlock(event) {
+    if (!event.isTrusted || video.getAttribute('src')) return; // vidéo chargée : son lecteur s'en charge
+    listen(false);
+    let attempt;
+    try { attempt = video.play(); } catch (_) { return; }
+    video.pause();
+    // Geste non reconnu par le navigateur : on réessaiera au suivant.
+    if (attempt && attempt.catch) attempt.catch((err) => { if (err && err.name === 'NotAllowedError') listen(true); });
+  }
+  listen(true);
 }
 
 /**
@@ -537,6 +564,7 @@ function fatal(err) {
 
 async function main() {
   ctx.applyVideoPrefs();
+  unlockVideoOnFirstGesture(ctx.video);
   if (!history.state || typeof history.state.depth !== 'number') history.replaceState({ depth: 0 }, '');
   depth = history.state.depth;
 

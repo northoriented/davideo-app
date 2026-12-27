@@ -344,6 +344,7 @@ export function renderSettings(ctx) {
       h('p', { class: 'footnote' }, 'DAVidéo lit votre kDrive par WebDAV. Un mot de passe d’application se retire à tout moment dans les réglages de sécurité du compte Infomaniak, sans toucher au compte.')),
     hostingSection,
     h('div', { class: 'section' }, h('h2', { class: 'section-title' }, 'Lecture'), h('div', { class: 'list' },
+      toggle('Lancer la lecture à l’ouverture', 'autoplay', 'Une vidéo démarre dès que vous l’ouvrez.'),
       toggle('Enchaîner l’épisode suivant', 'autoNext', 'Lance la vidéo suivante du dossier à la fin de la lecture.'),
       toggle('Lecture en plein écran', 'fullscreen', 'Sur iPhone, la vidéo passe en plein écran dès qu’elle démarre.'),
       toggle('Reprendre la lecture', 'resume', 'Reprend une vidéo là où vous l’aviez laissée. Une vidéo vue repart du début.'),
