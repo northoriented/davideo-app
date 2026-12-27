@@ -1,0 +1,21 @@
+{
+  "id": "./",
+  "name": "DAVidéo — vidéothèque kDrive",
+  "short_name": "DAVidéo",
+  "description": "Parcourir son kDrive, lire les vidéos en streaming et les télécharger pour les regarder hors ligne.",
+  "lang": "fr",
+  "dir": "ltr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "categories": ["entertainment", "video"],
+  "icons": [
+    { "src": "icons/app-1.4.6-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/app-1.4.6-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/app-1.4.6-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/app-1.4.6.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
