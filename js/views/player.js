@@ -689,7 +689,7 @@ export function renderPlayer(ctx, { rel, offlineId }) {
     try {
       const artwork = current.posterUrl
         ? [{ src: current.posterUrl, type: 'image/jpeg' }]
-        : [{ src: new URL('icons/app-1.4.6-512.png', document.baseURI).href, sizes: '512x512', type: 'image/png' }];
+        : [{ src: new URL('icons/app-3.0.3-512.png', document.baseURI).href, sizes: '512x512', type: 'image/png' }];
       session.metadata = new MediaMetadata({
         title: current.item.name,
         artist: nameOf(parentOf(current.item.rel)) || 'DAVidéo',

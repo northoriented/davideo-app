@@ -86,7 +86,7 @@ export function renderLogin(ctx) {
   ctx.view.replaceChildren(h('section', { class: 'page login' },
     navBar({ title: session ? 'Connexion à kDrive' : '', back }),
     session ? null : h('div', { class: 'hero' },
-      h('img', { src: 'icons/app-1.4.6.svg', alt: '', class: 'hero-icon' }),
+      h('img', { src: 'icons/app-3.0.3-512.png', alt: '', class: 'hero-icon' }),
       h('p', { class: 'hero-title' }, 'Vos vidéos kDrive'),
       h('p', { class: 'hero-text' }, 'Parcourez vos dossiers, regardez en streaming et téléchargez pour regarder hors ligne.')),
     ctx.env.secure ? null : h('div', { class: 'section' }, banner('warn', 'alert',

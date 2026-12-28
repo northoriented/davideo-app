@@ -15,7 +15,7 @@
 
 importScripts('js/shared.js');
 
-const VERSION = '3.0.2';
+const VERSION = '3.0.3';
 const SHELL_PREFIX = 'davideo3-shell-'; // noms distincts de ceux de DAVidéo 2 (même site possible)
 const SHELL_CACHE = SHELL_PREFIX + VERSION;
 const ART_CACHE = 'davideo3-art';
@@ -52,11 +52,9 @@ const SHELL_FILES = [
   'js/views/downloads.js',
   'js/views/settings.js',
   'js/views/login.js',
-  'icons/app-1.4.6.svg',
-  'icons/app-1.4.6-192.png',
-  'icons/app-1.4.6-512.png',
-  'icons/app-1.4.6-180.png',
-  'icons/app-1.4.6-maskable-512.png',
+  'icons/app-3.0.3-180.png',
+  'icons/app-3.0.3-192.png',
+  'icons/app-3.0.3-512.png',
 ];
 const SHELL_SET = new Set(SHELL_FILES);
 
