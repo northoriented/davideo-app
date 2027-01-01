@@ -98,7 +98,7 @@ async function readStored(key) {
  * Vignette d'une vidéo : enregistrée, sinon fabriquée. Résout avec son URL, ou null.
  * job : { key, item (la vidéo), source (son affiche, sinon la vidéo elle-même) }.
  */
-export async function requestThumb({ key, item, source }, opts = {}) {
+export async function requestThumb({ key, item, source, el }, opts = {}) {
   // skipStored : l'appelant vient de lire la vignette enregistrée (storedThumb) sans la trouver.
   const known = opts.skipStored ? cachedUrl(key) : await storedThumb(key);
   if (known || missing.has(key) || !connected() || navigator.onLine === false) return known;
@@ -106,16 +106,33 @@ export async function requestThumb({ key, item, source }, opts = {}) {
   const kind = src.kind === 'image' ? 'image' : 'video';
   return new Promise((resolve) => {
     const pending = queues[kind].find((j) => j.key === key);
-    if (pending) pending.resolvers.push(resolve);
-    else queues[kind].push({ key, item, source: src, resolvers: [resolve] });
+    if (pending) { pending.resolvers.push(resolve); pending.el ||= el; }
+    else queues[kind].push({ key, item, source: src, el, resolvers: [resolve] });
     pump(kind);
   });
 }
 
+// Défilement en cours : pas de nouvelle vignette (lecture d'un morceau de vidéo, image décodée puis
+// encodée en JPEG sur l'appareil), pour que le défilement reste fluide. La file reprend dès que la
+// page ne bouge plus depuis SCROLL_IDLE ms ; une vignette déjà commencée se termine.
+const SCROLL_IDLE = 300;
+let lastScroll = -Infinity;
+let resumeTimer = 0;
+if (typeof addEventListener === 'function') {
+  addEventListener('scroll', () => { lastScroll = performance.now(); }, { passive: true, capture: true });
+}
+
 function pump(kind) {
+  const quiet = performance.now() - lastScroll;
+  if (quiet < SCROLL_IDLE) {
+    if (!resumeTimer) {
+      resumeTimer = setTimeout(() => { resumeTimer = 0; pump('video'); pump('image'); }, SCROLL_IDLE - quiet + 20);
+    }
+    return;
+  }
   const limit = kind === 'image' ? IMAGE_PARALLEL : VIDEO_PARALLEL;
   while (active[kind] < limit && queues[kind].length) {
-    const job = queues[kind].shift();
+    const job = takeNext(queues[kind]);
     active[kind] += 1;
     makeThumb(job, kind).catch(() => null).then((url) => {
       active[kind] -= 1;
@@ -123,6 +140,19 @@ function pump(kind) {
       pump(kind);
     });
   }
+}
+
+// Une ligne à l'écran passe d'abord (el : l'élément de la ligne, si l'appelant le donne) : après un
+// long défilement, la file contient aussi les lignes dépassées, faites ensuite dans l'ordre.
+function takeNext(queue) {
+  const i = queue.findIndex((job) => job.el && onScreen(job.el));
+  return queue.splice(i < 0 ? 0 : i, 1)[0];
+}
+
+function onScreen(el) {
+  if (!el.isConnected) return false;
+  const r = el.getBoundingClientRect();
+  return r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
 }
 
 async function makeThumb(job, kind) {

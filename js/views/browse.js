@@ -77,7 +77,7 @@ export function renderBrowse(ctx, rel) {
       if (url) return show(url);
       if (ac.signal.aborted) return;
       if (!observer) { requestThumb(job, SKIP_STORED).then(show); return; }
-      thumbJobs.set(row, () => requestThumb(job, SKIP_STORED).then(show));
+      thumbJobs.set(row, () => requestThumb({ ...job, el: row }, SKIP_STORED).then(show));
       observer.observe(row);
       observed.add(row);
     });
