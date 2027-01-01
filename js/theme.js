@@ -23,17 +23,27 @@
     return media && media.matches ? 'dark' : 'light';
   }
 
+  function setThemeColor(color) {
+    var old = document.querySelectorAll('meta[name="theme-color"]');
+    if (old.length === 1 && old[0].getAttribute('content') === color && !old[0].hasAttribute('media')) return;
+    var meta = document.createElement('meta');
+    meta.setAttribute('name', 'theme-color');
+    meta.setAttribute('content', color);
+    var head = document.head || document.getElementsByTagName('head')[0];
+    if (old.length) old[0].parentNode.insertBefore(meta, old[0]);
+    else if (head) head.appendChild(meta);
+    for (var i = 0; i < old.length; i++) old[i].parentNode.removeChild(old[i]);
+  }
+
   function apply() {
     var choice = read();
     var scheme = resolve(choice);
     root.setAttribute('data-theme', scheme);
     root.setAttribute('data-theme-choice', choice);
-    // Barre d'état / interface de Safari : une seule couleur, celle du thème effectif.
-    var metas = document.querySelectorAll('meta[name="theme-color"]');
-    for (var i = 0; i < metas.length; i++) {
-      metas[i].setAttribute('content', COLORS[scheme]);
-      metas[i].removeAttribute('media');
-    }
+    // Barre d'état (iPhone) et barre de titre (Mac) : une seule balise theme-color, à la couleur
+    // du thème effectif. Elle est créée ici, avant le premier affichage, puis remplacée (et non
+    // modifiée) à chaque changement : iOS ne suit pas les modifications d'une balise existante.
+    setThemeColor(COLORS[scheme]);
     var cs = document.querySelector('meta[name="color-scheme"]');
     if (cs) cs.setAttribute('content', choice === 'auto' ? 'light dark' : scheme);
     for (var j = 0; j < listeners.length; j++) { try { listeners[j](scheme, choice); } catch (_) { /* ignoré */ } }

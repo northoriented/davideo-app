@@ -24,7 +24,7 @@ import { loadProgress } from './positions.js';
 
 const DAV = self.DAV;
 const PREFS_KEY = 'davideo3.prefs';
-const DEFAULT_PREFS = { sort: 'name', autoplay: true, autoNext: true, fullscreen: false, thumbs: true, view: 'list', speed: 1, resume: true };
+const DEFAULT_PREFS = { sort: 'name', autoplay: true, autoNext: true, fullscreen: false, desktopFullscreen: true, thumbs: true, view: 'list', speed: 1, resume: true };
 
 const ua = navigator.userAgent;
 const ios = /iP(hone|ad|od)/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
@@ -342,6 +342,7 @@ function route() {
   currentHash = hash;
   const path = hash.slice(1);
   updateTabs(path);
+  if (!/^\/(play|offline)\//.test(path)) leaveCinema();
   let m;
   if (path === '/' || path === '') return navigate(currentSession() ? '#/browse/' : '#/login', true);
   if (path === '/login') return show(() => renderLogin(ctx));
@@ -562,9 +563,54 @@ function fatal(err) {
   ]))));
 }
 
+/**
+ * Mac (tout écran hors iPhone et iPad) : une vidéo ouverte d'un clic démarre en plein écran
+ * (Réglages › Lecture › « Lecture en plein écran », activé par défaut). Safari n'accepte le plein
+ * écran que pendant le geste, alors que le lecteur s'affiche un instant après : on le demande donc
+ * au clic, pour toute la page, et la vidéo occupe alors tout l'écran (classe « cinema »). Échap en
+ * sort et laisse la page du lecteur ; quitter le lecteur en sort aussi.
+ */
+function installCinema() {
+  const root = document.documentElement;
+  const fullscreenElement = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+  const onChange = () => { if (!fullscreenElement()) root.classList.remove('cinema'); };
+  const onError = () => root.classList.remove('cinema');
+  document.addEventListener('fullscreenchange', onChange);
+  document.addEventListener('webkitfullscreenchange', onChange);
+  document.addEventListener('fullscreenerror', onError);
+  document.addEventListener('webkitfullscreenerror', onError);
+  // Phase de bouillonnement : un clic déjà traité (sélection multiple, menu…) est ignoré.
+  document.addEventListener('click', (e) => {
+    if (env.ios || ctx.prefs.desktopFullscreen === false) return;
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const link = e.target.closest && e.target.closest('a[href^="#/play/"], a[href^="#/offline/"]');
+    if (!link || fullscreenElement()) return;
+    const request = root.requestFullscreen || root.webkitRequestFullscreen;
+    if (!request) return;
+    root.classList.add('cinema');
+    try {
+      const result = request.call(root);
+      if (result && typeof result.catch === 'function') result.catch(onError);
+    } catch (_) { onError(); }
+  });
+}
+
+/** Sortie du mode cinéma (changement d'écran) : plus de plein écran de page hors du lecteur. */
+function leaveCinema() {
+  const root = document.documentElement;
+  if (!root.classList.contains('cinema')) return;
+  root.classList.remove('cinema');
+  if (!(document.fullscreenElement || document.webkitFullscreenElement)) return;
+  try {
+    const result = (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    if (result && typeof result.catch === 'function') result.catch(() => {});
+  } catch (_) { /* déjà sorti */ }
+}
+
 async function main() {
   ctx.applyVideoPrefs();
   unlockVideoOnFirstGesture(ctx.video);
+  installCinema();
   // Un fichier lâché hors d'un dossier (lecteur, réglages…) ne doit pas remplacer l'app par ce
   // fichier : seuls les dossiers de la bibliothèque acceptent un dépôt (envoi vers kDrive).
   for (const type of ['dragover', 'drop']) {

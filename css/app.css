@@ -1677,6 +1677,7 @@ body.selecting .row.folder .row-chevron { display: none; }
   --bg-top: #f8f6fe;
   --bg: #f2f0fa;
   --page-bg:
+    linear-gradient(180deg, #f8f6fe 0, rgba(248, 246, 254, 0) 150px),
     radial-gradient(120% 55% at 0% 0%, rgba(122, 75, 255, 0.11), transparent 62%),
     radial-gradient(90% 45% at 100% 0%, rgba(61, 107, 255, 0.09), transparent 60%),
     linear-gradient(180deg, #f8f6fe 0%, #f1eff9 45%, #e9e6f4 100%);
@@ -1728,9 +1729,10 @@ body.selecting .row.folder .row-chevron { display: none; }
   --bg-top: #252947;
   --bg: #15172d;
   --page-bg:
+    linear-gradient(180deg, #252947 0, rgba(37, 41, 71, 0) 150px),
     radial-gradient(120% 55% at 0% 0%, rgba(112, 82, 235, 0.22), transparent 62%),
     radial-gradient(95% 45% at 100% 0%, rgba(60, 100, 255, 0.15), transparent 60%),
-    linear-gradient(180deg, #262a49 0%, #181a33 36%, #0d0e1b 100%);
+    linear-gradient(180deg, #252947 0%, #181a33 36%, #0d0e1b 100%);
   --card: rgba(255, 255, 255, 0.055);
   --card-2: #20233f;
   --card-line: rgba(255, 255, 255, 0.08);
@@ -1772,9 +1774,12 @@ body.selecting .row.folder .row-chevron { display: none; }
   --shadow: 0 0 #0000;
 }
 
-/* Fond : dégradé fixe derrière tout le contenu (background-attachment: fixed est ignoré sur iOS). */
+/* Fond : dégradé fixe derrière tout le contenu (background-attachment: fixed est ignoré sur iOS).
+ * html et body ont la couleur du haut du dégradé, celle de la barre d'état et de la barre de titre :
+ * Safari 26 colore ses barres d'après le fond de la page. body est isolé pour que le dégradé
+ * (body::before, z-index -1) soit peint au-dessus du fond de body. */
 :root[data-theme] { background-color: var(--bg-top); }
-:root[data-theme] body { background: transparent; }
+:root[data-theme] body { background: var(--bg-top); isolation: isolate; }
 :root[data-theme] body::before {
   content: "";
   position: fixed;
@@ -1788,25 +1793,44 @@ body.selecting .row.folder .row-chevron { display: none; }
 :root[data-theme] .nav {
   gap: 8px;
   min-height: calc(62px + var(--safe-top));
-  padding: var(--safe-top) calc(14px + var(--safe-right)) 0 calc(14px + var(--safe-left));
+  padding: var(--safe-top) var(--gutter-r) 0 var(--gutter-l);
   background: transparent;
   border-bottom: 0;
+  /* Pas de flou propre à l'en-tête (celui des versions précédentes brouillait le contenu sur toute
+     sa hauteur, avec un bord net en bas) : le voile ci-dessous s'en charge, en fondu. */
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
-:root[data-theme] .nav::before {
+/* Contenu qui passe sous l'en-tête : flou progressif (::before), puis bande de la couleur du haut
+ * (::after), opaque sous les boutons (raccord exact avec la barre d'état ou de titre) et qui
+ * s'estompe vers le bas. Le contenu se brouille puis disparaît, sans bord net. */
+:root[data-theme] .nav::before,
+:root[data-theme] .nav::after {
   content: "";
   position: absolute;
-  inset: 0 0 -20px 0;
+  top: 0;
+  left: 0;
+  right: 0;
   z-index: -1;
   pointer-events: none;
-  background: linear-gradient(180deg, var(--bg-top) 0%, color-mix(in srgb, var(--bg-top) 80%, transparent) 55%, transparent 100%);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  -webkit-mask-image: linear-gradient(180deg, #000 60%, transparent);
-  mask-image: linear-gradient(180deg, #000 60%, transparent);
   opacity: 0;
   transition: opacity 0.2s;
 }
-:root[data-theme] .nav.condensed::before { opacity: 1; }
+:root[data-theme] .nav::before {
+  bottom: -30px;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 26px), transparent);
+  mask-image: linear-gradient(180deg, #000 calc(100% - 26px), transparent);
+}
+:root[data-theme] .nav::after {
+  bottom: -10px;
+  background: var(--bg-top);
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 34px), transparent);
+  mask-image: linear-gradient(180deg, #000 calc(100% - 34px), transparent);
+}
+:root[data-theme] .nav.condensed::before,
+:root[data-theme] .nav.condensed::after { opacity: 1; }
 :root[data-theme] .nav-title { font-size: 16px; font-weight: 700; }
 
 /* Commandes de verre : rond seul (retour, bouton isolé) ou pilule (groupe de boutons). */
@@ -2221,3 +2245,28 @@ body.selecting .row.folder .row-chevron { display: none; }
   :root[data-theme] .list:not(.grid) > .row > .row-main:hover { background: none; }
   :root[data-theme] .list.grid.folders > .row.folder:hover .row-icon.folder { filter: brightness(1.08); }
 }
+
+/* 3.1.1 — Grand écran (Mac, iPad en paysage) : l'en-tête, les filtres, la barre de portée de la
+ * recherche, la barre de sélection et le lecteur suivent la colonne du contenu (--edge), comme le
+ * titre, la recherche et la liste. */
+@media (min-width: 900px) and (min-height: 500px) {
+  :root[data-theme] .nav { padding-left: var(--edge); padding-right: var(--edge); }
+  :root[data-theme] .filter-bar,
+  :root[data-theme] .select-bar { padding-left: var(--edge); padding-right: var(--edge); }
+  :root[data-theme] .scope-bar { margin-left: var(--edge); margin-right: var(--edge); }
+  :root[data-theme] .stage { margin: 4px var(--edge) 0; }
+}
+
+/* 3.1.1 — Plein écran au clic (Mac) : toute la page passe en plein écran et la vidéo l'occupe
+ * entièrement, commandes de Safari comprises. Sous les messages (60) et les feuilles (80). */
+:root.cinema .page.player .stage {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: #000;
+}
+:root.cinema .page.player .stage video { width: 100%; height: 100%; max-height: none; object-fit: contain; }
+:root.cinema body { overflow: hidden; }

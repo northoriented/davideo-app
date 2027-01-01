@@ -346,7 +346,9 @@ export function renderSettings(ctx) {
     h('div', { class: 'section' }, h('h2', { class: 'section-title' }, 'Lecture'), h('div', { class: 'list' },
       toggle('Lancer la lecture à l’ouverture', 'autoplay', 'Une vidéo démarre dès que vous l’ouvrez.'),
       toggle('Enchaîner l’épisode suivant', 'autoNext', 'Lance la vidéo suivante du dossier à la fin de la lecture.'),
-      toggle('Lecture en plein écran', 'fullscreen', 'Sur iPhone, la vidéo passe en plein écran dès qu’elle démarre.'),
+      ctx.env.ios
+        ? toggle('Lecture en plein écran', 'fullscreen', 'Sur iPhone, la vidéo passe en plein écran dès qu’elle démarre.')
+        : toggle('Lecture en plein écran', 'desktopFullscreen', 'Une vidéo ouverte d’un clic démarre en plein écran. Échap pour en sortir.'),
       toggle('Reprendre la lecture', 'resume', 'Reprend une vidéo là où vous l’aviez laissée. Une vidéo vue repart du début.'),
       toggle('Vignettes', 'thumbs', 'Une image tirée de chaque vidéo (ou son affiche, « Film.jpg »), faite sur l’appareil puis gardée. La première fois, l’appareil lit un peu de chaque vidéo.')),
       h('p', { class: 'footnote' }, 'Lecture du fichier d’origine sur kDrive : même fichier, même qualité, rien n’est converti ni recompressé. Safari lit le MP4 et le MOV (H.264, HEVC « hvc1 »), pas le MKV.')),
