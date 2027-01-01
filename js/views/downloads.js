@@ -54,6 +54,20 @@ export function renderDownloads(ctx, rel = '') {
     const listClass = ctx.prefs.view === 'grid' ? 'list grid' : 'list';
     const parts = [];
 
+    // Page principale : l'état du stockage et « Tout supprimer » d'abord, puis les téléchargements
+    // eux-mêmes (en cours, dossiers, vidéos).
+    if (!rel && all.length) {
+      const slot = h('div', { class: 'section' });
+      parts.push(slot);
+      drawStorage(ctx, slot, done);
+      parts.push(h('div', { class: 'section' }, h('button', {
+        class: 'btn danger wide', type: 'button',
+        onclick: async () => {
+          if (confirm('Supprimer tous les téléchargements de cet appareil ?\nLes fichiers restent sur le serveur.')) await ctx.dm.removeAll();
+        },
+      }, icon('trash'), 'Tout supprimer')));
+    }
+
     if (!rel && pending.length) {
       const pausable = pending.some((r) => r.status === 'queued' || r.status === 'downloading');
       const resumable = pending.some((r) => r.status === 'paused' || r.status === 'error');
@@ -68,6 +82,7 @@ export function renderDownloads(ctx, rel = '') {
 
     if (folders.length) {
       parts.push(h('div', { class: 'section' },
+        h('h2', { class: 'section-title' }, plural(folders.length, 'dossier', 'dossiers')),
         h('div', { class: listClass + ' folders' }, folders.map((f) => folderRow(f.rel, f.name)))));
     }
 
@@ -75,7 +90,7 @@ export function renderDownloads(ctx, rel = '') {
       const sorted = sortItems(videos.map(videoItem), ctx.prefs.sort);
       const recOf = new Map(videos.map((r) => [r.id, r]));
       parts.push(h('div', { class: 'section' },
-        h('h2', { class: 'section-title' }, plural(videos.length, 'vidéo hors ligne', 'vidéos hors ligne')),
+        h('h2', { class: 'section-title' }, plural(videos.length, 'vidéo', 'vidéos')),
         h('div', { class: listClass }, sorted.map((item) => videoRow(ctx, recOf.get(item.id))))));
     }
 
@@ -87,17 +102,7 @@ export function renderDownloads(ctx, rel = '') {
         'Les vidéos téléchargées de ce dossier apparaîtront ici.'));
     }
 
-    if (!rel && all.length) {
-      const slot = h('div', { class: 'section' });
-      parts.push(slot);
-      drawStorage(ctx, slot, done);
-      parts.push(h('div', { class: 'section' }, h('button', {
-        class: 'btn danger wide', type: 'button',
-        onclick: async () => {
-          if (confirm('Supprimer tous les téléchargements de cet appareil ?\nLes fichiers restent sur le serveur.')) await ctx.dm.removeAll();
-        },
-      }, icon('trash'), 'Tout supprimer')));
-    } else if (!rel) {
+    if (!rel && !all.length) {
       const slot = h('div', { class: 'section' });
       parts.push(slot);
       drawStorage(ctx, slot, done);
@@ -293,25 +298,38 @@ function updateRow(ctx, body, id) {
   if (bar) bar.style.width = ratio(rec, live) * 100 + '%';
 }
 
-async function drawStorage(ctx, el, done) {
-  const total = done.reduce((sum, r) => sum + (r.size || 0), 0);
-  let estimate = null;
-  let persisted = null;
-  try { if (navigator.storage && navigator.storage.estimate) estimate = await navigator.storage.estimate(); } catch (_) { /* indisponible */ }
-  try { if (navigator.storage && navigator.storage.persisted) persisted = await navigator.storage.persisted(); } catch (_) { /* indisponible */ }
+// Dernière mesure du stockage : la carte (en haut de page) est dessinée tout de suite avec elle, puis
+// mise à jour, pour que la page ne saute pas à chaque changement d'un téléchargement.
+let storageInfo = { estimate: null, persisted: null };
 
-  const lines = [h('div', { class: 'storage-head' },
-    h('strong', null, done.length ? plural(done.length, 'vidéo hors ligne', 'vidéos hors ligne') : 'Aucune vidéo hors ligne'),
-    h('span', null, fmtBytes(total)))];
-  if (estimate && estimate.quota) {
-    const fill = h('i');
-    fill.style.width = Math.min(100, (estimate.usage / estimate.quota) * 100).toFixed(1) + '%';
-    lines.push(h('span', { class: 'meter' }, fill),
-      h('p', { class: 'storage-sub' }, `Utilisé par l’app : ${fmtBytes(estimate.usage)} · encore ~${fmtBytes(Math.max(0, estimate.quota - estimate.usage))} disponibles`));
-  }
-  if (persisted === true) lines.push(h('p', { class: 'storage-sub ok' }, 'Stockage persistant accordé : iOS ne supprimera pas ces vidéos de lui-même.'));
-  else if (persisted === false && done.length) lines.push(h('p', { class: 'storage-sub' }, 'Stockage non garanti : iOS peut effacer ces données si l’appareil manque d’espace.'));
-  el.replaceChildren(h('div', { class: 'list card' }, lines));
+function drawStorage(ctx, el, done) {
+  const total = done.reduce((sum, r) => sum + (r.size || 0), 0);
+  const render = ({ estimate, persisted }) => {
+    const lines = [h('div', { class: 'storage-head' },
+      h('strong', null, done.length ? plural(done.length, 'vidéo hors ligne', 'vidéos hors ligne') : 'Aucune vidéo hors ligne'),
+      h('span', null, fmtBytes(total)))];
+    if (estimate && estimate.quota) {
+      // iOS ne compte pas toujours les vidéos enregistrées dans son estimation (3,9 Mo affichés pour
+      // 893 Mo de vidéos) : l'app occupe au moins leur total.
+      const used = Math.max(estimate.usage || 0, total);
+      const fill = h('i');
+      fill.style.width = Math.min(100, (used / estimate.quota) * 100).toFixed(1) + '%';
+      lines.push(h('span', { class: 'meter' }, fill),
+        h('p', { class: 'storage-sub' }, `Utilisé par l’app : ${fmtBytes(used)} · encore ~${fmtBytes(Math.max(0, estimate.quota - used))} disponibles`));
+    }
+    if (persisted === true) lines.push(h('p', { class: 'storage-sub ok' }, 'Stockage persistant accordé : iOS ne supprimera pas ces vidéos de lui-même.'));
+    else if (persisted === false && done.length) lines.push(h('p', { class: 'storage-sub' }, 'Stockage non garanti : iOS peut effacer ces données si l’appareil manque d’espace.'));
+    el.replaceChildren(h('div', { class: 'list card' }, lines));
+  };
+  render(storageInfo);
+  (async () => {
+    let estimate = null;
+    let persisted = null;
+    try { if (navigator.storage && navigator.storage.estimate) estimate = await navigator.storage.estimate(); } catch (_) { /* indisponible */ }
+    try { if (navigator.storage && navigator.storage.persisted) persisted = await navigator.storage.persisted(); } catch (_) { /* indisponible */ }
+    storageInfo = { estimate, persisted };
+    if (el.isConnected) render(storageInfo);
+  })();
 }
 
 function installHint(ctx) {

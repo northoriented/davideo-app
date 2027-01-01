@@ -2361,3 +2361,11 @@ body.selecting .row.folder .row-chevron { display: none; }
   :root[data-theme] .tab { height: 44px; }
   .palette-open { min-height: 44px; }
 }
+/* Barre latérale (grand écran) : le nombre de téléchargements en cours sur l'icône, comme dans la
+   barre d'onglets, au lieu du bout de ligne où il recouvrait la fin de « Téléchargements ». */
+@media (min-width: 900px) and (min-height: 500px) {
+  .tab-icon { position: relative; }
+  .tab .badge { top: -7px; right: -6px; transform: none; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; font-size: 10px; line-height: 16px; }
+}
+/* Aide du clavier du lecteur (Mac) : lisible en sombre (le gris tertiaire restait sous 4,5:1). */
+:root[data-theme] .pc-hint { color: var(--text-2); }
