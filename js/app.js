@@ -610,6 +610,11 @@ function leaveCinema() {
 async function main() {
   ctx.applyVideoPrefs();
   unlockVideoOnFirstGesture(ctx.video);
+  // Hors ligne : classe sur <html>, qui grise les actions demandant kDrive (data-online-only, app.css).
+  const syncOnline = () => document.documentElement.classList.toggle('offline', navigator.onLine === false);
+  addEventListener('online', syncOnline);
+  addEventListener('offline', syncOnline);
+  syncOnline();
   installCinema();
   // Un fichier lâché hors d'un dossier (lecteur, réglages…) ne doit pas remplacer l'app par ce
   // fichier : seuls les dossiers de la bibliothèque acceptent un dépôt (envoi vers kDrive).

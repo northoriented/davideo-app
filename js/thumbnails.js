@@ -105,9 +105,13 @@ export async function requestThumb({ key, item, source, el }, opts = {}) {
   const src = source || item;
   const kind = src.kind === 'image' ? 'image' : 'video';
   return new Promise((resolve) => {
+    // els : lignes qui attendent la vignette (null : un appelant sans ligne, elle est toujours voulue).
     const pending = queues[kind].find((j) => j.key === key);
-    if (pending) { pending.resolvers.push(resolve); pending.el ||= el; }
-    else queues[kind].push({ key, item, source: src, el, resolvers: [resolve] });
+    if (pending) {
+      pending.resolvers.push(resolve);
+      if (!el) pending.els = null;
+      else if (pending.els) pending.els.push(el);
+    } else queues[kind].push({ key, item, source: src, els: el ? [el] : null, resolvers: [resolve] });
     pump(kind);
   });
 }
@@ -133,6 +137,7 @@ function pump(kind) {
   const limit = kind === 'image' ? IMAGE_PARALLEL : VIDEO_PARALLEL;
   while (active[kind] < limit && queues[kind].length) {
     const job = takeNext(queues[kind]);
+    if (!job) break;
     active[kind] += 1;
     makeThumb(job, kind).catch(() => null).then((url) => {
       active[kind] -= 1;
@@ -142,10 +147,21 @@ function pump(kind) {
   }
 }
 
-// Une ligne à l'écran passe d'abord (el : l'élément de la ligne, si l'appelant le donne) : après un
-// long défilement, la file contient aussi les lignes dépassées, faites ensuite dans l'ordre.
+// Une ligne à l'écran passe d'abord (els : les lignes qui attendent, si l'appelant les donne) : après
+// un long défilement, la file contient aussi les lignes dépassées, faites ensuite dans l'ordre.
+// Les demandes dont toutes les lignes ont quitté la page (dossier quitté, liste redessinée après un
+// renommage…) sont abandonnées : inutile de charger un morceau de vidéo pour une ligne disparue, ou
+// de demander un fichier qui a changé de nom.
 function takeNext(queue) {
-  const i = queue.findIndex((job) => job.el && onScreen(job.el));
+  for (let i = queue.length - 1; i >= 0; i--) {
+    const job = queue[i];
+    if (job.els && !job.els.some((el) => el.isConnected)) {
+      queue.splice(i, 1);
+      job.resolvers.forEach((r) => r(null));
+    }
+  }
+  if (!queue.length) return null;
+  const i = queue.findIndex((job) => job.els && job.els.some(onScreen));
   return queue.splice(i < 0 ? 0 : i, 1)[0];
 }
 

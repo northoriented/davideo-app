@@ -504,7 +504,7 @@ a.row:active, button.row:active, .row-main:active { background: var(--fill); }
   bottom: 5px;
   padding: 1px 5px;
   border-radius: 4px;
-  background: rgba(0, 0, 0, 0.62);
+  background: rgba(8, 8, 20, 0.74);
   color: #fff;
   font-size: 10px;
   font-weight: 700;
@@ -675,6 +675,7 @@ a.row:active, button.row:active, .row-main:active { background: var(--fill); }
 .empty-title { margin: 12px 0 4px; color: var(--text); font-size: 19px; font-weight: 650; }
 .empty-text { margin: 0 auto; max-width: 420px; font-size: 15px; }
 .empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 18px; }
+:root[data-theme] .empty-actions { flex-direction: column; align-items: stretch; width: min(100%, 280px); margin-inline: auto; }
 
 .banner {
   display: flex;
@@ -1685,7 +1686,7 @@ body.selecting .row.folder .row-chevron { display: none; }
   --card-2: #ffffff;
   --card-line: rgba(44, 32, 110, 0.07);
   --text: #16152c;
-  --text-2: #646683;
+  --text-2: #5a5c79;
   --text-3: #a2a3bb;
   --sep: rgba(44, 32, 110, 0.1);
   --fill: rgba(86, 72, 180, 0.08);
@@ -1704,14 +1705,14 @@ body.selecting .row.folder .row-chevron { display: none; }
   --glass-shadow: 0 8px 24px rgba(44, 32, 110, 0.13), 0 1px 2px rgba(44, 32, 110, 0.1);
   --glass-blur: blur(22px) saturate(1.8);
   --thumb-bg: linear-gradient(150deg, #ebe7f8 0%, #ddd7f1 55%, #d2cbea 100%);
-  --thumb-ink: #6a55e3;
+  --thumb-ink: #5140d2;
   --card-drop: 0 10px 24px rgba(44, 32, 110, 0.12);
   --folder-bg: linear-gradient(150deg, #ffffff 0%, #f0edfb 100%);
   --stack-1: #dfd9f3;
   --stack-2: #cec6ea;
-  --ok: #178a4c;
+  --ok: #117540;
   --warn: #b45309;
-  --danger: #d92d2d;
+  --danger: #c62828;
   --badge-bg: #5a45df;
   --badge-fg: #ffffff;
   --switch-on: #5a45df;
@@ -1831,8 +1832,8 @@ body.selecting .row.folder .row-chevron { display: none; }
   -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 34px), transparent);
   mask-image: linear-gradient(180deg, #000 calc(100% - 34px), transparent);
 }
-:root[data-theme] .nav.condensed::before,
-:root[data-theme] .nav.condensed::after { opacity: 1; }
+:root[data-theme] .nav.scrolled::before,
+:root[data-theme] .nav.scrolled::after { opacity: 1; }
 :root[data-theme] .nav-title { font-size: 16px; font-weight: 700; }
 
 /* Commandes de verre : rond seul (retour, bouton isolé) ou pilule (groupe de boutons). */
@@ -1892,7 +1893,10 @@ body.selecting .row.folder .row-chevron { display: none; }
   color: var(--text-2);
 }
 :root[data-theme] .search .icon { width: 20px; height: 20px; stroke-width: 2.1; }
-:root[data-theme] .search input { font-size: 17px; }
+:root[data-theme] .search input { font-size: 17px; text-overflow: ellipsis; }
+:root[data-theme] .field-hint { color: var(--text-2); }
+:root[data-theme] .login-form .login-start { margin-top: 18px; }
+:root[data-theme] .login-form .form-status:not(:empty) { margin: 14px 4px 0; }
 :root[data-theme] .search input::placeholder { color: var(--text-2); }
 :root[data-theme] .scope-bar {
   margin-top: 10px;
@@ -1906,10 +1910,15 @@ body.selecting .row.folder .row-chevron { display: none; }
 :root[data-theme] .filter-chip[aria-pressed="true"] {
   background: var(--accent-fill);
   color: var(--on-accent);
-  box-shadow: 0 4px 14px var(--accent-glow);
+  box-shadow: 0 3px 10px var(--accent-glow);
 }
-:root[data-theme] .filter-bar { gap: 8px; padding-top: 12px; }
+/* La rangée de filtres défile à l'horizontale, donc rogne tout ce qui dépasse d'elle : ses marges
+   intérieures contiennent la lueur du filtre actif et la zone tactile des filtres (44 pt), et une
+   marge négative rend la place prise en bas. */
+:root[data-theme] .filter-bar { gap: 8px; padding-top: 12px; padding-bottom: 14px; margin-bottom: -12px; }
+:root[data-theme] .filter-chip::after { content: ""; position: absolute; inset: -5px -4px; }
 :root[data-theme] .filter-chip {
+  position: relative;
   min-height: 34px;
   padding: 6px 15px;
   border-radius: 17px;
@@ -1922,14 +1931,20 @@ body.selecting .row.folder .row-chevron { display: none; }
 
 /* Titres de section et actions de dossier (« Renommer », « Tout télécharger ») */
 :root[data-theme] .section-title { font-size: 12.5px; font-weight: 700; letter-spacing: 0.06em; }
-:root[data-theme] .section-head { column-gap: 6px; }
+:root[data-theme] .section-head { column-gap: 6px; row-gap: 8px; }
+.section-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-left: auto; }
+.section-actions > .dl-all, .section-actions > .rename-btn { margin-left: 0; white-space: nowrap; }
 :root[data-theme] .dl-all,
 :root[data-theme] .rename-btn {
-  padding: 5px 10px;
-  border-radius: 15px;
+  position: relative;
+  min-height: 32px;
+  padding: 6px 12px;
+  border-radius: 16px;
   background: var(--accent-soft);
   color: var(--accent);
 }
+:root[data-theme] .dl-all::after,
+:root[data-theme] .rename-btn::after { content: ""; position: absolute; inset: -6px -3px; }
 :root[data-theme] .dl-all[data-state="done"] { color: var(--ok); }
 :root[data-theme] .dl-all[data-state="queued"] { color: var(--text-2); }
 
@@ -1947,10 +1962,11 @@ body.selecting .row.folder .row-chevron { display: none; }
 :root[data-theme] .list.grid { column-gap: 14px; row-gap: 20px; }
 :root[data-theme] .list.grid .row.video .thumb {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 7px;
+  padding-top: 30px;
   border-radius: 18px;
   background: var(--thumb-bg);
   color: var(--thumb-ink);
@@ -1966,7 +1982,7 @@ body.selecting .row.folder .row-chevron { display: none; }
   pointer-events: none;
 }
 :root[data-theme] .list.grid .row.video.selected .thumb { box-shadow: 0 0 0 2.5px var(--accent), var(--card-drop); }
-:root[data-theme] .list.grid .thumb > .icon { width: 42px; height: 42px; stroke-width: 1.5; }
+:root[data-theme] .list.grid .thumb > .icon { width: 28px; height: 28px; stroke-width: 1.6; }
 :root[data-theme] .list.grid .thumb .ext,
 :root[data-theme] .list.grid .thumb .ext.warn {
   display: block;
@@ -1979,6 +1995,12 @@ body.selecting .row.folder .row-chevron { display: none; }
   letter-spacing: 0.06em;
 }
 :root[data-theme] .list.grid .thumb .ext.warn { color: var(--warn); }
+:root[data-theme="light"] .list.grid .thumb .ext.warn { color: #9a4306; }
+:root[data-theme="light"] .error-line { color: #b4232a; }
+:root[data-theme="light"] .dl-all:not([data-state="done"]):not([data-state="queued"]),
+:root[data-theme="light"] .rename-btn,
+:root[data-theme="light"] .tabbar .tab.active { color: #4a37c9; }
+@media (max-width: 899px), (max-height: 499px) { :root[data-theme="light"] .tabbar .tab:not(.active) { color: #4d4f6b; } }
 :root[data-theme] .list.grid .thumb img + .ext.warn {
   position: absolute;
   top: 8px;
@@ -2015,6 +2037,12 @@ body.selecting .row.folder .row-chevron { display: none; }
   backdrop-filter: none;
 }
 :root[data-theme] .list.grid.folders > .row.folder > .more-btn { background: rgba(14, 15, 32, 0.42); }
+/* Zones tactiles de 44 × 44 pt autour des boutons de 30 pt (↓ vers la gauche, ⋯ vers la droite). */
+:root[data-theme] .list.grid .row.video > .more-btn::after,
+:root[data-theme] .list.grid .row.video > .dl::after,
+:root[data-theme] .list.grid.folders > .row.folder > .more-btn::after { content: ""; position: absolute; inset: -7px; }
+:root[data-theme] .list.grid .row.video > .dl::after { inset: -7px -3px -7px -11px; }
+:root[data-theme] .list.grid .row.video > .more-btn::after { inset: -7px -11px -7px -3px; }
 :root[data-theme] .list.grid .row.video > .more-btn { right: 8px; }
 :root[data-theme] .list.grid .row.video > .dl { right: 44px; }
 :root[data-theme] .list.grid .row.video > .more-btn:active,
@@ -2141,6 +2169,13 @@ body.selecting .row.folder .row-chevron { display: none; }
   backdrop-filter: blur(30px) saturate(1.6);
 }
 @media (min-width: 600px) { :root[data-theme] .sheet { border-radius: 26px; } }
+:root[data-theme] .sheet .list { box-shadow: inset 0 0 0 1px var(--card-line); }
+:root[data-theme] .sheet .btn.primary { box-shadow: 0 4px 12px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
+:root[data-theme] [data-more] {
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 34px), transparent);
+  mask-image: linear-gradient(180deg, #000 calc(100% - 34px), transparent);
+}
+:root[data-theme] .picker-list .row.link .row-title { color: var(--text); }
 :root[data-theme] .menu {
   border-radius: 20px;
   background: var(--menu-bg);
@@ -2149,6 +2184,16 @@ body.selecting .row.folder .row-chevron { display: none; }
   backdrop-filter: blur(30px) saturate(1.8);
 }
 :root[data-theme] .menu-item .icon { color: var(--accent); }
+.menu-item .menu-label { flex: 1; min-width: 0; text-align: start; }
+.menu-item .menu-check { flex: none; display: inline-flex; width: 20px; margin-right: -4px; }
+.menu-item .menu-check .icon { width: 17px; height: 17px; stroke-width: 2.4; }
+.menu-sep { height: 6px; background: var(--fill); }
+/* Barre du haut réduite : la colonne du bouton retour prend sa largeur, le titre tout le reste. */
+:root[data-theme] .nav.condensed { grid-template-columns: auto minmax(0, 1fr) auto; }
+:root[data-theme] .nav-group > .icon-btn { width: 44px; }
+/* Affichage, tri, actualisation : menu « ⋯ » sur iPhone et iPad, boutons directs sur grand écran. */
+@media (min-width: 900px) and (min-height: 500px) { .narrow-only { display: none !important; } }
+@media (max-width: 899px), (max-height: 499px) { .wide-only { display: none !important; } }
 :root[data-theme] .toast {
   border-radius: 20px;
   background: var(--toast-bg);
@@ -2273,3 +2318,46 @@ body.selecting .row.folder .row-chevron { display: none; }
 }
 :root.cinema .page.player .stage video { width: 100%; height: 100%; max-height: none; object-fit: contain; }
 :root.cinema body { overflow: hidden; }
+
+/* Hors ligne (classe posée par app.js d'après navigator.onLine) : les actions qui demandent kDrive
+   sont grisées et inactives. Les téléchargements restent possibles : ils attendent le réseau. */
+:root.offline [data-online-only] { opacity: 0.4; pointer-events: none; }
+
+/* Lecteur : commandes de même hauteur ; Télécharger sur toute la largeur ; favori, étiquettes, vue
+   et « recommencer » en tuiles égales (deux par ligne sur iPhone) au lieu de pastilles disparates. */
+:root[data-theme] .player-controls { gap: 8px; }
+:root[data-theme] .pc-group { padding: 3px; }
+:root[data-theme] .pc-btn { height: 38px; }
+:root[data-theme] .pc-speed { height: 44px; min-width: 44px; }
+:root[data-theme] .player-actions { display: block; }
+:root[data-theme] .player-actions > .dl.dl-big { display: flex; justify-content: center; width: 100%; min-height: 48px; border-radius: var(--pill); }
+:root[data-theme] .mark-actions { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+:root[data-theme] .mark-actions > .chip-btn { justify-content: flex-start; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 14px; font-size: 14.5px; }
+:root[data-theme] .mark-actions > .chip-btn > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root[data-theme] .mark-actions .icon { flex: none; width: 19px; height: 19px; color: var(--accent); }
+:root[data-theme] .mark-actions > [aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+:root[data-theme] .mark-fav[aria-pressed="true"] .icon { fill: currentColor; }
+.player-meta .meta-subs { display: inline-flex; align-items: center; gap: 5px; margin-left: 10px; }
+.player-meta .meta-subs .icon { width: 16px; height: 16px; }
+/* Zones tactiles de 44 pt sans changer le dessin : commandes du lecteur (38 pt dans leur pastille de
+   44), sélecteurs segmentés (recherche, thème) et boutons ↓ ⋯ des lignes en liste. */
+:root[data-theme] .pc-group .pc-btn { position: relative; }
+:root[data-theme] .pc-group .pc-btn::after { content: ""; position: absolute; inset: -3px 0; }
+:root[data-theme] .segmented button,
+:root[data-theme] .scope-bar button,
+:root[data-theme] .chip-btn,
+:root[data-theme] .toast .toast-close { position: relative; }
+:root[data-theme] .segmented button::after,
+:root[data-theme] .scope-bar button::after { content: ""; position: absolute; inset: -6px 0; }
+:root[data-theme] .chip-btn::after { content: ""; position: absolute; inset: -6px -2px; }
+:root[data-theme] .mark-actions > .chip-btn::after { content: none; }
+:root[data-theme] .toast .toast-close::after { content: ""; position: absolute; inset: -7px -5px; }
+.list:not(.grid) .row.video > .dl::after { content: ""; position: absolute; inset: 0 0 0 -4px; }
+.list:not(.grid) .row > .more-btn { width: 40px; }
+.list:not(.grid) .row > .more-btn::after { content: ""; position: absolute; inset: 0 -4px 0 0; }
+/* iPad en paysage (grand écran tactile) : rangées de la barre latérale et recherche rapide à 44 pt ;
+   le Mac (souris) garde les tailles compactes. */
+@media (min-width: 900px) and (min-height: 500px) and (pointer: coarse) {
+  :root[data-theme] .tab { height: 44px; }
+  .palette-open { min-height: 44px; }
+}

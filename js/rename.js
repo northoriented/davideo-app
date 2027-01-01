@@ -17,7 +17,7 @@
  * Liste du dossier et renommages passent par le WebDAV du kDrive (identification enregistrée).
  */
 
-import { h, icon, toast, plural, spinner } from './ui.js';
+import { h, icon, toast, plural, spinner, fadeWhenMore } from './ui.js';
 import { listFolder, connected, startLogin } from './drive.js';
 import { thumbKey, moveLocalThumb } from './thumbnails.js';
 import { moveDuration } from './durations.js';
@@ -333,7 +333,7 @@ export const renameAvailable = (ctx) => !!ctx.settings;
 /** Bouton « Renommer » de l'en-tête des vidéos d'un dossier. onDone : liste à relire. */
 export function renameButton(ctx, rel, { onDone = () => {} } = {}) {
   return h('button', {
-    class: 'rename-btn', type: 'button', 'aria-label': 'Renommer des fichiers de ce dossier avec 4 chiffres au hasard',
+    class: 'rename-btn', type: 'button', 'aria-label': 'Renommer des fichiers de ce dossier avec 4 chiffres au hasard', 'data-online-only': '',
     onclick: () => openRenameSheet(ctx, rel, { onDone }),
   }, icon('shuffle'), h('span', null, 'Renommer'));
 }
@@ -393,7 +393,7 @@ function renamePicker(plan, onRun) {
     const moves = chosen().flatMap((r) => r.group.moves);
     if (moves.length) onRun(moves);
   });
-  const list = h('ul', { class: 'rename-list', 'aria-label': 'Fichiers à renommer' }, rows.map((r) => r.li));
+  const list = fadeWhenMore(h('ul', { class: 'rename-list', 'aria-label': 'Fichiers à renommer' }, rows.map((r) => r.li)));
   list.addEventListener('change', sync);
   sync();
   return [h('div', { class: 'rename-bar' }, count, toggle), list, go];

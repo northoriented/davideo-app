@@ -52,7 +52,7 @@ export async function openTagsSheet(ctx, items, { onDone = () => {} } = {}) {
       box.checked = chosen.has(k);
       box.addEventListener('change', () => { if (box.checked) chosen.add(k); else chosen.delete(k); });
       return h('label', { class: 'row' }, h('span', { class: 'row-body' }, h('span', { class: 'row-title' }, tag)), box);
-    }) : [h('p', { class: 'help tag-empty' }, 'Aucune étiquette pour l’instant. Créez-en une ci-dessous.')]));
+    }) : [h('p', { class: 'help tag-empty' }, 'Aucune étiquette pour l’instant. Créez‑en une ci‑dessous.')]));
   };
   paint();
 

@@ -55,6 +55,7 @@ const ICONS = {
   pip: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><rect x="12" y="11" width="7" height="5.5" rx="1.2" fill="currentColor" stroke="none"/>',
   more: '<circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/>',
   edit: '<path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z"/>',
+  tag: '<path d="M3.5 11.6V5A1.5 1.5 0 0 1 5 3.5h6.6a1.5 1.5 0 0 1 1.06.44l7.4 7.4a1.5 1.5 0 0 1 0 2.12l-6.6 6.6a1.5 1.5 0 0 1-2.12 0l-7.4-7.4a1.5 1.5 0 0 1-.44-1.06z"/><circle cx="8.2" cy="8.2" r="1.3"/>',
   star: '<path d="M12 3.5l2.7 5.5 6 .9-4.3 4.2 1 6-5.4-2.8-5.4 2.8 1-6-4.3-4.2 6-.9z"/>',
   shuffle: '<path d="M3.5 7.5h3c2.6 0 3.9 1.2 5.5 4.5s2.9 4.5 5.5 4.5h3"/><path d="M17.5 13.5l3 3-3 3"/><path d="M3.5 16.5h3c1.3 0 2.3-.3 3.1-1M14.4 8.5c.8-.7 1.8-1 3.1-1h3"/><path d="M17.5 4.5l3 3-3 3"/>',
   // 2.3.3 : presse-papiers avec une flèche « coller »
@@ -138,11 +139,66 @@ export function navBar({ title, back, actions = [] }) {
       const observer = new IntersectionObserver(([entry]) => {
         if (!large.isConnected) { observer.disconnect(); return; }
         bar.classList.toggle('condensed', !entry.isIntersecting);
-      }, { rootMargin: `-${offset}px 0px 0px 0px` });
+        bar.classList.toggle('scrolled', entry.intersectionRatio < 0.99);
+      }, { rootMargin: `-${offset}px 0px 0px 0px`, threshold: [0, 0.99, 1] });
       observer.observe(large);
     });
   }
   return [bar, large];
+}
+
+/** Liste qui défile (dans une feuille) : fondu en bas tant qu'il reste du contenu plus bas, au lieu
+ * d'une ligne coupée net par le bord (attribut data-more, voir app.css). */
+export function fadeWhenMore(el) {
+  const update = () => el.toggleAttribute('data-more', el.scrollHeight - el.clientHeight - el.scrollTop > 4);
+  el.addEventListener('scroll', update, { passive: true });
+  if ('ResizeObserver' in window) new ResizeObserver(update).observe(el);
+  new MutationObserver(update).observe(el, { childList: true, subtree: true });
+  requestAnimationFrame(update);
+  return el;
+}
+
+/**
+ * Petit menu sous un bouton ; Échap ou un toucher à côté le ferme. entries : objets
+ * { icon, label, onSelect, checked } ou 'sep' (séparateur de groupe) ; les valeurs fausses sont
+ * ignorées. « checked » (vrai ou faux) fait une option à cocher : la coche marque le choix en cours.
+ */
+export function openMenu(anchor, entries, { label = '' } = {}) {
+  if (document.querySelector('.menu-backdrop')) return;
+  const list = entries.filter(Boolean);
+  const checkable = list.some((e) => e !== 'sep' && e.checked !== undefined);
+  const menu = h('div', { class: 'menu', role: 'menu', 'aria-label': label }, list.map((e) => (e === 'sep'
+    ? h('div', { class: 'menu-sep', role: 'separator' })
+    : h('button', {
+      class: 'menu-item', type: 'button',
+      role: e.checked !== undefined ? 'menuitemradio' : 'menuitem',
+      'aria-checked': e.checked !== undefined ? String(Boolean(e.checked)) : null,
+      onclick: () => { close(); e.onSelect(); },
+    },
+    checkable ? h('span', { class: 'menu-check' }, e.checked ? icon('check') : null) : null,
+    h('span', { class: 'menu-label' }, e.label),
+    e.icon ? icon(e.icon) : null))));
+  const r = anchor.getBoundingClientRect();
+  menu.style.top = Math.round(r.bottom + 6) + 'px';
+  menu.style.right = Math.max(8, Math.round(window.innerWidth - r.right)) + 'px';
+  const backdrop = h('div', { class: 'menu-backdrop', onclick: (ev) => { if (ev.target === backdrop) close(); } }, menu);
+  const onKey = (ev) => { if (ev.key === 'Escape') close(); };
+  function close() {
+    document.removeEventListener('keydown', onKey);
+    backdrop.remove();
+    anchor.setAttribute('aria-expanded', 'false');
+  }
+  document.addEventListener('keydown', onKey);
+  document.body.append(backdrop);
+  // Plus large que la place à gauche du bouton (iPhone) : collé au bord gauche de l'écran.
+  if (menu.getBoundingClientRect().left < 8) {
+    menu.style.right = 'auto';
+    menu.style.left = '8px';
+    menu.style.maxWidth = 'calc(100vw - 16px)';
+  }
+  anchor.setAttribute('aria-expanded', 'true');
+  requestAnimationFrame(() => { const first = menu.querySelector('.menu-item'); if (first) first.focus(); });
+  return close;
 }
 
 export const spinner = () => h('div', { class: 'spinner', role: 'progressbar', 'aria-label': 'Chargement' });

@@ -37,7 +37,7 @@ export function renderLogin(ctx) {
     type: 'email', name: 'username', autocomplete: 'username', autocapitalize: 'off', autocorrect: 'off',
     spellcheck: 'false', inputmode: 'email', placeholder: 'vous@exemple.ch', value: saved.username || '',
   });
-  const password = h('input', { type: 'password', name: 'password', autocomplete: 'current-password' });
+  const password = h('input', { type: 'password', name: 'password', autocomplete: 'current-password', placeholder: 'Obligatoire' });
   const rootValue = saved.url && saved.driveId
     ? segments(new URL(saved.url).pathname).map(safeDecode).join('/')
     : '';

@@ -1,6 +1,6 @@
 /* DAVidéo — vue Bibliothèque : navigation dans les dossiers du kDrive. */
 
-import { h, icon, fmtBytes, fmtDate, fmtDateTime, fmtDuration, norm, navBar, spinner, emptyState, banner, plural, toast } from '../ui.js';
+import { h, icon, fmtBytes, fmtDate, fmtDateTime, fmtDuration, norm, navBar, spinner, emptyState, banner, plural, toast, openMenu } from '../ui.js';
 import { cachedListing, fetchListing, sortItems, artworkIndex, findArtwork } from '../library.js';
 import { storedThumb, requestThumb, clearThumbQueue } from '../thumbnails.js';
 import { findSubtitles } from '../subtitles.js';
@@ -89,9 +89,9 @@ export function renderBrowse(ctx, rel) {
     h('option', { value: 'size' }, 'Trier par taille'));
   sortSelect.value = ctx.prefs.sort;
   sortSelect.addEventListener('change', () => { ctx.setPref('sort', sortSelect.value); draw(); });
-  const sortButton = h('label', { class: 'icon-btn select-btn', title: 'Trier' }, icon('sort'), sortSelect);
+  const sortButton = h('label', { class: 'icon-btn select-btn wide-only', title: 'Trier' }, icon('sort'), sortSelect);
   // Affichage : liste (d'origine) ou vignettes (grille de cartes), mémorisé dans les préférences.
-  const viewButton = h('button', { class: 'icon-btn', type: 'button', onclick: () => {
+  const viewButton = h('button', { class: 'icon-btn wide-only', type: 'button', onclick: () => {
     ctx.setPref('view', ctx.prefs.view === 'grid' ? 'list' : 'grid');
     syncViewButton();
     draw();
@@ -104,7 +104,22 @@ export function renderBrowse(ctx, rel) {
   };
   syncViewButton();
   const selectButton = h('button', { class: 'icon-btn select-toggle', type: 'button', 'aria-label': 'Sélectionner', title: 'Sélectionner', onclick: () => setSelecting(!selecting) }, icon('check'));
-  const refreshButton = h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Actualiser', onclick: () => load(true) }, icon('refresh'));
+  const refreshButton = h('button', { class: 'icon-btn wide-only', type: 'button', 'aria-label': 'Actualiser', title: 'Actualiser', onclick: () => load(true) }, icon('refresh'));
+  const setView = (mode) => { if (ctx.prefs.view !== mode) viewButton.click(); };
+  const setSort = (key) => { if (sortSelect.value !== key) { sortSelect.value = key; sortSelect.dispatchEvent(new Event('change')); } };
+  const optionsButton = h('button', {
+    class: 'icon-btn narrow-only', type: 'button', 'aria-haspopup': 'menu', 'aria-label': 'Affichage, tri et actualisation', title: 'Affichage',
+    onclick: () => openMenu(optionsButton, [
+      { label: 'Vignettes', icon: 'grid', checked: ctx.prefs.view === 'grid', onSelect: () => setView('grid') },
+      { label: 'Liste', icon: 'list', checked: ctx.prefs.view !== 'grid', onSelect: () => setView('list') },
+      'sep',
+      { label: 'Trier par nom', checked: sortSelect.value === 'name', onSelect: () => setSort('name') },
+      { label: 'Trier par date', checked: sortSelect.value === 'date', onSelect: () => setSort('date') },
+      { label: 'Trier par taille', checked: sortSelect.value === 'size', onSelect: () => setSort('size') },
+      'sep',
+      { label: 'Actualiser', icon: 'refresh', onSelect: async () => { if (await load(true)) toast('Dossier actualisé.'); } },
+    ], { label: 'Affichage' }),
+  }, icon('more'));
 
   // Nouveau dossier : contrôle des doublons sur la liste affichée, puis actualisation.
   const folderOpts = {
@@ -131,7 +146,7 @@ export function renderBrowse(ctx, rel) {
     setTimeout(() => { if (!ac.signal.aborted) load(true); }, 3000);
   };
   const back = rel ? { label: parent ? nameOf(parent) : 'Bibliothèque', onClick: () => ctx.back('#/browse/' + parent) } : null;
-  const nav = navBar({ title: rel ? nameOf(rel) : 'Bibliothèque', back, actions: [addMenuButton(ctx, rel, folderOpts), [selectButton, viewButton, sortButton, refreshButton]] });
+  const nav = navBar({ title: rel ? nameOf(rel) : 'Bibliothèque', back, actions: [addMenuButton(ctx, rel, folderOpts), [selectButton, viewButton, sortButton, refreshButton, optionsButton]] });
 
   const search = h('input', {
     type: 'search', placeholder: 'Rechercher dans ce dossier', enterkeyhint: 'search',
@@ -165,7 +180,7 @@ export function renderBrowse(ctx, rel) {
   const syncScope = () => {
     scopeBar.hidden = !search.value.trim();
     for (const b of scopeButtons) b.setAttribute('aria-pressed', String(b.dataset.value === scope));
-    search.placeholder = scope === 'library' ? 'Rechercher dans toute la bibliothèque' : 'Rechercher dans ce dossier';
+    search.placeholder = scope === 'library' ? 'Rechercher dans la bibliothèque' : 'Rechercher dans ce dossier';
   };
 
   let videos0 = [];
@@ -248,11 +263,12 @@ export function renderBrowse(ctx, rel) {
     refreshButton.classList.add('spinning');
     try {
       const fresh = await fetchListing(ctx.settings, rel, ac.signal);
-      if (ac.signal.aborted) return;
+      if (ac.signal.aborted) return false;
       bannerSlot.replaceChildren();
       setItems(fresh.items);
+      return true;
     } catch (err) {
-      if (ac.signal.aborted || err.name === 'AbortError') return;
+      if (ac.signal.aborted || err.name === 'AbortError') return false;
       if (items) {
         const cached = await cachedListing(ctx.settings, rel);
         const when = cached ? ` — liste enregistrée le ${fmtDateTime(cached.fetchedAt)}` : '';
@@ -510,6 +526,7 @@ export function renderBrowse(ctx, rel) {
     const allFav = chosenVideos.length > 0 && chosenVideos.every((v) => isFavorite(ctx.settings, v));
     const action = (iconName, label, fn, disabled, extra = '') => h('button', {
       class: 'batch-btn' + extra, type: 'button', disabled: disabled || !chosen.length, onclick: fn,
+      'data-online-only': ['edit', 'folder', 'trash'].includes(iconName) && label !== 'Hors ligne' ? '' : null,
     }, icon(iconName), h('span', null, label));
 
     const buttons = [];
@@ -518,7 +535,7 @@ export function renderBrowse(ctx, rel) {
         action('download', 'Télécharger', () => batchDownload(notDone), !notDone.length),
         action('trash', 'Hors ligne', () => batchRemoveOffline(done), !done.length),
         action('star', allFav ? 'Retirer ★' : 'Favori', () => batchFavorite(chosenVideos, !allFav), !chosenVideos.length),
-        action('plus', 'Tags', () => openTagsSheet(ctx, chosenVideos, { onDone: () => { syncFilters(); draw(); } }), !chosenVideos.length),
+        action('tag', 'Étiquettes', () => openTagsSheet(ctx, chosenVideos, { onDone: () => { syncFilters(); draw(); } }), !chosenVideos.length),
       );
     }
     if (fileOpsAvailable(ctx)) {
@@ -702,8 +719,9 @@ Les fichiers restent sur votre kDrive.`)) return;
       parts.push(h('div', { class: 'section' },
         h('div', { class: 'section-head' },
           h('h2', { class: 'section-title', 'data-video-count': '' }, plural(shownVideos.length, 'vidéo', 'vidéos')),
-          renameAvailable(ctx) ? renameButton(ctx, rel, { onDone: renamed }) : null,
-          downloadAllShown(shownVideos)),
+          h('div', { class: 'section-actions' },
+            renameAvailable(ctx) ? renameButton(ctx, rel, { onDone: renamed }) : null,
+            downloadAllShown(shownVideos))),
         h('div', { class: listClass }, videos.map((v) => videoNode(v, art)))));
       parts[parts.length - 1].dataset.kind = 'videos';
     }
@@ -713,8 +731,8 @@ Les fichiers restent sur votre kDrive.`)) return;
       parts.push(empty);
     } else if (!folders.length && !videos.length) {
       parts.push(emptyState('folder', 'Aucune vidéo ici', hidden ? `${plural(hidden, 'autre fichier masqué', 'autres fichiers masqués')} (non vidéo).` : 'Ce dossier est vide.',
-          [h('button', { class: 'btn', type: 'button', onclick: () => openUpload(ctx, rel, { getItems: folderOpts.getItems, onUploaded: folderOpts.onCreated }) }, icon('upload'), 'Envoyer des fichiers'),
-            h('button', { class: 'btn', type: 'button', onclick: () => openNewFolder(ctx, rel, folderOpts) }, icon('folder-plus'), 'Nouveau dossier')]));
+          [h('button', { class: 'btn', type: 'button', 'data-online-only': '', onclick: () => openUpload(ctx, rel, { getItems: folderOpts.getItems, onUploaded: folderOpts.onCreated }) }, icon('upload'), 'Envoyer des fichiers'),
+            h('button', { class: 'btn', type: 'button', 'data-online-only': '', onclick: () => openNewFolder(ctx, rel, folderOpts) }, icon('folder-plus'), 'Nouveau dossier')]));
     }
     body.replaceChildren(...parts.filter(Boolean));
     for (const row of body.querySelectorAll('.row[data-name]')) row.hidden = !rowMatches(row);

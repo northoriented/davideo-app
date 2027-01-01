@@ -83,7 +83,7 @@ export function openUpload(ctx, rel, opts = {}) {
   // (replaceChildren écrirait « null » : les éléments absents sont retirés de la liste.)
   content.replaceChildren(...[
     h('p', { class: 'help' }, `Vers « ${folderLabel(rel)} ». Les fichiers partent tels quels, sans conversion ni perte de qualité, et rien n’est écrasé.`),
-    ios ? h('p', { class: 'help' }, 'Pour envoyer une vidéo sans aucune perte, choisissez-la avec « Choisir le fichier » (app Fichiers) : depuis la Photothèque, iOS peut la compresser avant de la confier à l’app.') : null,
+    ios ? h('p', { class: 'help' }, 'Pour envoyer une vidéo sans aucune perte, choisissez‑la avec « Choisir le fichier » (app Fichiers) : depuis la Photothèque, iOS peut la compresser avant de la confier à l’app.') : null,
     h('button', { class: 'btn wide primary', type: 'button', onclick: () => input.click() }, icon('upload'), 'Choisir des fichiers'),
     input].filter(Boolean));
   input.addEventListener('change', () => {

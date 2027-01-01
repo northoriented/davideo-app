@@ -312,9 +312,11 @@ export function renderPlayer(ctx, { rel, offlineId }) {
 
   // Boutons A-B et Infos dans la barre de commandes.
   abButton = h('button', { class: 'pc-btn pc-ab', type: 'button', onclick: pressLoop }, 'A-B');
-  controls.append(
+  const hint = controls.querySelector('.pc-hint');
+  for (const group of [
     h('div', { class: 'pc-group' }, abButton),
-    h('div', { class: 'pc-group' }, h('button', { class: 'pc-btn pc-info', type: 'button', 'aria-label': 'Informations sur la vidéo', onclick: openInfo }, icon('info'), h('span', null, 'Infos'))));
+    h('div', { class: 'pc-group' }, h('button', { class: 'pc-btn pc-info', type: 'button', 'aria-label': 'Informations sur la vidéo', onclick: openInfo }, icon('info'), h('span', null, 'Infos'))),
+  ]) controls.insertBefore(group, hint);
   syncLoopButton();
 
   Promise.all([loadProgress(ctx.settings, null), loadMetadata()]).then(() => { if (!ac.signal.aborted) { renderProgress(); renderMarks(); } }).catch(() => {});
@@ -551,15 +553,15 @@ export function renderPlayer(ctx, { rel, offlineId }) {
     const star = h('button', {
       class: 'chip-btn mark-fav', type: 'button', 'aria-pressed': String(!!meta.fav),
       onclick: async () => { await toggleFavorite(ctx.settings, item); renderMarks(); },
-    }, meta.fav ? '★ Favori' : '☆ Favori');
+    }, icon('star'), h('span', null, 'Favori'));
     const tags = h('button', {
       class: 'chip-btn', type: 'button',
       onclick: () => openTagsSheet(ctx, [item], { onDone: renderMarks }),
-    }, icon('plus'), meta.tags.length ? meta.tags.join(', ') : 'Étiquettes');
+    }, icon('tag'), h('span', null, meta.tags.length ? meta.tags.join(', ') : 'Étiquettes'));
     const seen = h('button', {
       class: 'chip-btn', type: 'button', 'aria-pressed': String(watched),
       onclick: async () => { await setWatched(ctx.settings, item, !watched); renderMarks(); renderProgress(); },
-    }, watched ? 'Marquer non vue' : 'Marquer comme vue');
+    }, icon('check'), h('span', null, 'Déjà vue'));
     const buttons = [star, tags, seen];
     if (rec && !watched && rec.position > 0) {
       buttons.push(h('button', {
@@ -570,7 +572,7 @@ export function renderPlayer(ctx, { rel, offlineId }) {
           renderMarks();
           renderProgress();
         },
-      }, 'Recommencer au début'));
+      }, icon('refresh'), h('span', null, 'Recommencer')));
     }
     actions.append(h('div', { class: 'mark-actions' }, buttons));
   }
@@ -674,7 +676,7 @@ export function renderPlayer(ctx, { rel, offlineId }) {
       track.src = url;
       video.append(track);
     }
-    actions.append(h('span', { class: 'chip', title: 'Choisissez-les dans les commandes du lecteur' },
+    meta.append(h('span', { class: 'meta-subs', title: 'Choisissez-les dans les commandes du lecteur' },
       icon('subtitles'), subs.map((s) => s.label).join(', ')));
   }
 

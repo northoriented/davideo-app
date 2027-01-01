@@ -4,7 +4,7 @@
  * ce dossier / Corbeille).
  */
 
-import { h, icon, toast, norm } from './ui.js';
+import { h, icon, toast, norm, openMenu } from './ui.js';
 import { createFolder } from './drive.js';
 import { fetchListing } from './library.js';
 import { openTrash, openRenameSheet } from './file-ops.js';
@@ -87,41 +87,15 @@ export function openNewFolder(ctx, rel, { getItems = () => [], onCreated = () =>
 /** Bouton « + » : petit menu « Envoyer des fichiers » / « Nouveau dossier » / « Renommer ce dossier » / « Corbeille ». */
 export function addMenuButton(ctx, rel, opts) {
   const btn = h('button', {
-    class: 'icon-btn add-url', type: 'button', 'aria-haspopup': 'menu',
+    class: 'icon-btn add-url', type: 'button', 'aria-haspopup': 'menu', 'data-online-only': '',
     'aria-label': 'Ajouter et outils', title: 'Ajouter et outils',
-    onclick: () => openMenu(),
+    onclick: () => openMenu(btn, [
+      { icon: 'upload', label: 'Envoyer des fichiers', onSelect: () => openUpload(ctx, rel, { getItems: opts.getItems, onUploaded: opts.onCreated }) },
+      { icon: 'folder-plus', label: 'Nouveau dossier', onSelect: () => openNewFolder(ctx, rel, opts) },
+      rel && opts.getFolder ? { icon: 'edit', label: 'Renommer ce dossier', onSelect: async () => openRenameSheet(ctx, await opts.getFolder(), null, { onDone: opts.onFolderRenamed || opts.onCreated }) } : null,
+      { icon: 'trash', label: 'Corbeille', onSelect: () => openTrash(ctx, { onDone: opts.onCreated }) },
+    ], { label: 'Ajouter' }),
   }, icon('plus'));
-
-  function openMenu() {
-    if (document.querySelector('.menu-backdrop')) return;
-    const r = btn.getBoundingClientRect();
-    const item = (iconName, label, fn) => h('button', { class: 'menu-item', type: 'button', role: 'menuitem', onclick: () => { close(); fn(); } },
-      h('span', { class: 'menu-label' }, label), icon(iconName));
-    const menu = h('div', { class: 'menu', role: 'menu', 'aria-label': 'Ajouter' }, ...[
-      item('upload', 'Envoyer des fichiers', () => openUpload(ctx, rel, { getItems: opts.getItems, onUploaded: opts.onCreated })),
-      item('folder-plus', 'Nouveau dossier', () => openNewFolder(ctx, rel, opts)),
-      rel && opts.getFolder ? item('sort', 'Renommer ce dossier', async () => openRenameSheet(ctx, await opts.getFolder(), null, { onDone: opts.onFolderRenamed || opts.onCreated })) : null,
-      item('trash', 'Corbeille', () => openTrash(ctx, { onDone: opts.onCreated }))].filter(Boolean));
-    menu.style.top = Math.round(r.bottom + 6) + 'px';
-    menu.style.right = Math.max(8, Math.round(window.innerWidth - r.right)) + 'px';
-    const backdrop = h('div', { class: 'menu-backdrop', onclick: (e) => { if (e.target === backdrop) close(); } }, menu);
-    const onKey = (e) => { if (e.key === 'Escape') close(); };
-    function close() {
-      document.removeEventListener('keydown', onKey);
-      backdrop.remove();
-      btn.setAttribute('aria-expanded', 'false');
-    }
-    document.addEventListener('keydown', onKey);
-    document.body.append(backdrop);
-    // Menu plus large que la place à gauche du bouton (iPhone) : collé au bord gauche de l'écran.
-    if (menu.getBoundingClientRect().left < 8) {
-      menu.style.right = 'auto';
-      menu.style.left = '8px';
-      menu.style.maxWidth = 'calc(100vw - 16px)';
-    }
-    btn.setAttribute('aria-expanded', 'true');
-    requestAnimationFrame(() => { const first = menu.querySelector('.menu-item'); if (first) first.focus(); });
-  }
   return btn;
 }
 

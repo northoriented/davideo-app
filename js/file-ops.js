@@ -15,7 +15,7 @@
  *    .davideo-corbeille, jusqu'à la 3.0.1) se vide depuis la feuille « Corbeille ».
  */
 
-import { h, icon, toast, plural, fmtBytes, fmtDateTime, spinner } from './ui.js';
+import { h, icon, toast, plural, fmtBytes, fmtDateTime, spinner, fadeWhenMore } from './ui.js';
 import { listFolder, renameFile, renameFolder, trashItem, listLegacyTrash, restoreLegacy, sendLegacyToTrash, tidyLegacyTrash, trashPage, createFolder, connected } from './drive.js';
 import { fetchListing, forgetListing, cachedListings, artworkIndex, findArtwork } from './library.js';
 import { findSubtitles } from './subtitles.js';
@@ -323,10 +323,10 @@ export function openFolderPicker(ctx, { title = 'Déplacer vers', action = 'Dép
       h('div', { class: 'picker-head' },
         rel ? h('button', { class: 'chip-btn', type: 'button', onclick: () => show(parentOf(rel)) }, '‹ Dossier parent') : null,
         h('span', { class: 'picker-path' }, folderPathLabel(rel))),
-      h('div', { class: 'list picker-list' }, folders.length ? folders.map((f) => h('button', {
+      fadeWhenMore(h('div', { class: 'list picker-list' }, folders.length ? folders.map((f) => h('button', {
         class: 'row link', type: 'button', disabled: inBlocked(f.rel), onclick: () => show(f.rel),
       }, h('span', { class: 'row-icon folder' }, icon('folder')), h('span', { class: 'row-body' }, h('span', { class: 'row-title' }, f.name)), icon('chevron', 'row-chevron')))
-        : [h('p', { class: 'help picker-empty' }, 'Aucun sous-dossier.')]),
+        : [h('p', { class: 'help picker-empty' }, 'Aucun sous-dossier.')])),
       newButton,
       choose);
 
@@ -433,8 +433,8 @@ export function openItemActions(ctx, item, siblings, { onDone = () => {}, onMeta
   if (document.querySelector('.sheet-backdrop')) return;
   const content = h('div', { class: 'action-sheet' });
   const close = openSheet(item.name, content, { small: true });
-  const actionRow = (iconName, label, fn, { danger = false, immediate = false } = {}) => h('button', {
-    class: 'row action-row' + (danger ? ' danger' : ''), type: 'button',
+  const actionRow = (iconName, label, fn, { danger = false, immediate = false, online = false } = {}) => h('button', {
+    class: 'row action-row' + (danger ? ' danger' : ''), type: 'button', 'data-online-only': online ? '' : null,
     onclick: () => { close(immediate); fn(); },
   }, h('span', { class: 'row-icon' }, icon(iconName)), h('span', { class: 'row-body' }, h('span', { class: 'row-title' }, label)));
 
@@ -442,9 +442,9 @@ export function openItemActions(ctx, item, siblings, { onDone = () => {}, onMeta
   if (item.isDir) {
     if (fileOpsAvailable(ctx)) {
       rows.push(
-        actionRow('edit', 'Renommer', () => openRenameSheet(ctx, item, siblings, { onDone }), { immediate: true }),
-        actionRow('folder', 'Déplacer', () => startMove(ctx, [{ item, siblings }], { onDone }), { immediate: true }),
-        actionRow('trash', 'Supprimer (Corbeille)', () => startTrash(ctx, [{ item, siblings }], { onDone }), { danger: true, immediate: true }),
+        actionRow('edit', 'Renommer', () => openRenameSheet(ctx, item, siblings, { onDone }), { immediate: true, online: true }),
+        actionRow('folder', 'Déplacer', () => startMove(ctx, [{ item, siblings }], { onDone }), { immediate: true, online: true }),
+        actionRow('trash', 'Supprimer (Corbeille)', () => startTrash(ctx, [{ item, siblings }], { onDone }), { danger: true, immediate: true, online: true }),
       );
     } else {
       rows.push(h('p', { class: 'help' }, 'Connectez-vous à kDrive pour gérer ce dossier.'));
@@ -463,7 +463,7 @@ export function openItemActions(ctx, item, siblings, { onDone = () => {}, onMeta
         toast(fav ? 'Retiré des favoris.' : 'Ajouté aux favoris.');
         onMetaChange();
       }),
-      actionRow('plus', 'Tags', () => openTagsSheet(ctx, [item], { onDone: onMetaChange }), { immediate: true }),
+      actionRow('tag', 'Étiquettes', () => openTagsSheet(ctx, [item], { onDone: onMetaChange }), { immediate: true }),
       offline
         ? actionRow('trash', 'Supprimer hors ligne', async () => {
           if (!confirm(`Supprimer la copie hors ligne de « ${item.name} » ?\nLe fichier reste sur votre kDrive.`)) return;
@@ -484,9 +484,9 @@ export function openItemActions(ctx, item, siblings, { onDone = () => {}, onMeta
     );
     if (fileOpsAvailable(ctx)) {
       rows.push(
-        actionRow('edit', 'Renommer', () => openRenameSheet(ctx, item, siblings, { onDone }), { immediate: true }),
-        actionRow('folder', 'Déplacer', () => startMove(ctx, [{ item, siblings }], { onDone }), { immediate: true }),
-        actionRow('trash', 'Supprimer (Corbeille)', () => startTrash(ctx, [{ item, siblings }], { onDone }), { danger: true, immediate: true }),
+        actionRow('edit', 'Renommer', () => openRenameSheet(ctx, item, siblings, { onDone }), { immediate: true, online: true }),
+        actionRow('folder', 'Déplacer', () => startMove(ctx, [{ item, siblings }], { onDone }), { immediate: true, online: true }),
+        actionRow('trash', 'Supprimer (Corbeille)', () => startTrash(ctx, [{ item, siblings }], { onDone }), { danger: true, immediate: true, online: true }),
       );
     }
   }
