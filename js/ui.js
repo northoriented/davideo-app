@@ -119,6 +119,8 @@ export function norm(s) {
  * apparaît en petit dans la barre lorsque le grand titre sort de l'écran.
  * Renvoie un tableau d'éléments (accepté tel quel par h()).
  */
+/** En-tête. Dans « actions », un tableau de boutons forme un groupe (une pilule de verre), un bouton
+ * seul un rond de verre. */
 export function navBar({ title, back, actions = [] }) {
   const bar = h('header', { class: 'nav' },
     h('div', { class: 'nav-start' }, back
@@ -126,7 +128,7 @@ export function navBar({ title, back, actions = [] }) {
         icon('back'), h('span', { class: 'nav-back-label' }, back.label))
       : null),
     h('div', { class: 'nav-title', 'aria-hidden': 'true' }, title || ''),
-    h('div', { class: 'nav-actions' }, actions));
+    h('div', { class: 'nav-actions' }, actions.map((a) => (Array.isArray(a) ? h('div', { class: 'nav-group' }, a) : a))));
   if (!title) return [bar];
   const large = h('h1', { class: 'page-title' }, title);
   if ('IntersectionObserver' in window) {

@@ -131,7 +131,7 @@ export function renderBrowse(ctx, rel) {
     setTimeout(() => { if (!ac.signal.aborted) load(true); }, 3000);
   };
   const back = rel ? { label: parent ? nameOf(parent) : 'Bibliothèque', onClick: () => ctx.back('#/browse/' + parent) } : null;
-  const nav = navBar({ title: rel ? nameOf(rel) : 'Bibliothèque', back, actions: [addMenuButton(ctx, rel, folderOpts), selectButton, viewButton, sortButton, refreshButton] });
+  const nav = navBar({ title: rel ? nameOf(rel) : 'Bibliothèque', back, actions: [addMenuButton(ctx, rel, folderOpts), [selectButton, viewButton, sortButton, refreshButton]] });
 
   const search = h('input', {
     type: 'search', placeholder: 'Rechercher dans ce dossier', enterkeyhint: 'search',
@@ -788,8 +788,10 @@ function videoRow(ctx, item, items, art, autoThumb, durLabel, prefetchLink, onMo
     h('span', { class: 'ext' + (playable ? '' : ' warn'), title: playable ? '' : 'Format probablement non lisible' }, ext),
     durLabel ? durLabel(item) : null);
 
-  const meta = [item.size ? fmtBytes(item.size) : '', item.mtime ? fmtDate(item.mtime) : ''].filter(Boolean).join(' · ');
-  const sub = h('span', { class: 'row-sub' }, meta);
+  const size = item.size ? fmtBytes(item.size) : '';
+  const sub = h('span', { class: 'row-sub' },
+    h('span', { class: 'meta-list' }, [size, item.mtime ? fmtDate(item.mtime) : ''].filter(Boolean).join(' · ')),
+    h('span', { class: 'meta-grid' }, [ext, size].filter(Boolean).join(' · ')));
 
   const extras = () => ({ subs: findSubtitles(items, item), thumb: job });
 

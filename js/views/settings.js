@@ -296,7 +296,7 @@ export function renderSettings(ctx) {
 
   /* ---------------------------------------------------------------- apparence */
 
-  // Automatique (système) / Clair / Nuit (tons de l'app Grok).
+  // Automatique (système) / Clair (lavande et violet) / Nuit (bleu nuit et or).
   const theme = self.DAVTheme;
   const themeButtons = [['auto', 'Automatique'], ['light', 'Clair'], ['dark', 'Nuit']].map(([value, label]) =>
     h('button', { type: 'button', 'data-value': value, onclick: () => { theme.set(value); syncTheme(); } }, label));
@@ -309,7 +309,7 @@ export function renderSettings(ctx) {
     ? h('div', { class: 'section' }, h('h2', { class: 'section-title' }, 'Apparence'),
       h('div', { class: 'list theme-picker' },
         h('div', { class: 'segmented', role: 'group', 'aria-label': 'Apparence' }, themeButtons)),
-      h('p', { class: 'footnote' }, 'Automatique suit le mode clair ou sombre de l’iPhone. Nuit : fond noir et accents blancs, dans les tons de l’app Grok.'))
+      h('p', { class: 'footnote' }, 'Automatique suit le mode clair ou sombre de l’iPhone. Clair : lavande et violet. Nuit : bleu nuit et or.'))
     : null;
 
   /* ------------------------------------------------------------------ stockage */

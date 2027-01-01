@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var KEY = 'davideo3.theme';
-  var COLORS = { light: '#f2f2f7', dark: '#000000' };
+  var COLORS = { light: '#f8f6fe', dark: '#252947' }; // haut du fond de chaque thème
   var root = document.documentElement;
   var media = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
   var listeners = [];

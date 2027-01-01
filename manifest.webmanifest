@@ -9,8 +9,8 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#000000",
-  "theme_color": "#000000",
+  "background_color": "#181a33",
+  "theme_color": "#252947",
   "categories": ["entertainment", "video"],
   "icons": [
     { "src": "icons/app-3.0.3-180.png", "sizes": "180x180", "type": "image/png", "purpose": "any" },
